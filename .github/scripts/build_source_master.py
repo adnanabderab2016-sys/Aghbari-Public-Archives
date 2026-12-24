@@ -238,6 +238,7 @@ def main():
        except Exception:pass
      descriptor=(name+" "+readme+" "+package_text+" "+route_text+" "+str(root.relative_to(ex))).lower()
      is_standalone_bi=("منصة ذكاء الأعمال والقرار" in descriptor or "مستشار التقارير" in descriptor or "report-advisor" in descriptor or "business intelligence application" in descriptor)
+     reason=""
      clearly_unrelated=("free dev engine" in descriptor or "repo-resume-workspace" in name.lower() or (is_standalone_bi and not any(token in name.lower() for token in ["aghbari-commerce","storefront"])))
      if clearly_unrelated:
       reason="Standalone BI / Report-Advisor workspace outside the commerce application scope" if is_standalone_bi else "Independent non-commerce workspace outside the commerce application scope"
