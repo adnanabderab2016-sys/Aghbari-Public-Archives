@@ -203,7 +203,7 @@ def main():
   if p.exists():shutil.rmtree(p)
  (OUT/"00_START_HERE/PROJECT_FILE_INDEXES").mkdir(parents=True);(OUT/"01_PROJECTS").mkdir();(OUT/"02_CROSS_PROJECT_FEATURE_MAP").mkdir()
  (PKG/"PACKAGE_MANIFESTS").mkdir(parents=True)
- reports=[];archive_meta=[];candidates=[]
+ reports=[];archive_meta=[];candidates=[];source_roots={};source_extracted={}
  if True:
   temp=Path(tempfile.mkdtemp(prefix="aghbari-src-"))
   for n,a in enumerate(ARCHIVES,1):
@@ -218,22 +218,54 @@ def main():
    try:
     zip_extract(f,ex) if f.suffix.lower()==".zip" else rar_extract(f,ex)
     nested_extract(ex,reports);reports.append({"archive":a["name"],"status":"EXTRACTED","destination":f"SOURCE_{n:02d}","notes":"Outer archive integrity and extraction succeeded"})
-    for root in project_roots(ex):
+    roots=project_roots(ex);source_roots[f"SOURCE_{n:02d}"]=roots;source_extracted[f"SOURCE_{n:02d}"]=ex
+    for root in roots:
      sig,core=signals(root);name=root.name if root!=ex else f.stem
-     analytics=any(x in name.lower() for x in ["analytics","reporting","business-intelligence","bi-portal"]) and not core
-     cls="COMMERCE_RELEVANT" if core or len(sig)>=2 or any(x in name.lower() for x in ["aghbari","commerce","store","shop"]) else ("EXCLUDED_UNRELATED" if analytics else "REVIEW_REQUIRED")
-     candidates.append({"source_id":f"SOURCE_{n:02d}","archive":a["name"],"root":root,"original_path":str(root.relative_to(ex)) or ".","name":name,"signals":sorted(sig),"classification":cls})
+     readme=""
+     for readme_name in ["README.md","readme.md","README","README.txt"]:
+      q=root/readme_name
+      if q.exists():
+       readme=q.read_text("utf-8",errors="ignore")[:16000]
+       break
+     package_text=""
+     if (root/"package.json").exists():
+      try:package_text=(root/"package.json").read_text("utf-8",errors="ignore")[:12000]
+      except Exception:pass
+     descriptor=(name+" "+readme+" "+package_text+" "+str(root.relative_to(ex))).lower()
+     clearly_unrelated=(
+      ("free dev engine" in descriptor) or
+      ("repo-resume-workspace" in name.lower()) or
+      (("report-advisor" in descriptor or "business intelligence application" in descriptor) and not core)
+     )
+     if clearly_unrelated and not core:
+      cls="EXCLUDED_UNRELATED"
+     elif core or any(x in name.lower() for x in ["aghbari","storefront","nasr1","nasr2","nasr5","nasr6","nsadnan20","frombegning"]):
+      cls="COMMERCE_RELEVANT"
+     else:
+      cls="REVIEW_REQUIRED"
+     candidates.append({"source_id":f"SOURCE_{n:02d}","archive":a["name"],"root":root,"original_path":str(root.relative_to(ex)) or ".","name":name,"signals":sorted(sig),"core_signals":sorted(core),"classification":cls})
    except Exception as e:reports.append({"archive":a["name"],"status":"EXTRACTION_FAILED","destination":"","notes":str(e)[:1400]})
- excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":"Standalone analytics/reporting project without commerce-core evidence"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
+ excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":"Identified as an independent Free Dev Engine / Report-Advisor workspace, outside the commerce application scope"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
  selected=[p for p in candidates if p["classification"]!="EXCLUDED_UNRELATED"]
  excluded=[];redactions=[];file_rows=[];projects=[]
  for p in selected:
   i=len(projects)+1;dest=OUT/"01_PROJECTS"/p["source_id"]/(f"PROJECT_{i:03d}_{slug(p['name'])}")
-  dest.mkdir(parents=True,exist_ok=True);rows=copy_clean(p["root"],dest,excluded,redactions);t,e=tech(dest)
-  (dest/"SOURCE_PROVENANCE.md").write_text("Archive: "+p["archive"]+"\nOriginal extracted path: "+p["original_path"]+"\nClassification: "+p["classification"]+"\nSignals: "+", ".join(p["signals"])+"\nTechnologies: "+", ".join(t)+"\nLikely entry points: "+", ".join(e)+"\nPinned source commit: "+COMMIT+"\n",encoding="utf-8")
+  rows=copy_clean(p["root"],dest,excluded,redactions)
+  if not rows:continue
+  t,e=tech(dest)
+  (dest/"SOURCE_PROVENANCE.md").write_text("Archive: "+p["archive"]+"\nOriginal extracted path: "+p["original_path"]+"\nClassification: "+p["classification"]+"\nCommerce signals: "+", ".join(p["signals"])+"\nCore commerce signals: "+", ".join(p.get("core_signals",[]))+"\nTechnologies: "+", ".join(t)+"\nLikely entry points: "+", ".join(e)+"\nPinned source commit: "+COMMIT+"\n",encoding="utf-8")
   pid=dest.relative_to(OUT).as_posix()
   for r in rows:r["project_id"]=pid;r["source_archive"]=p["archive"]
-  file_rows.extend(rows);projects.append({"project_id":pid,"source_id":p["source_id"],"source_archive":p["archive"],"project_name":p["name"],"original_path":p["original_path"],"classification":p["classification"],"commerce_signals":p["signals"],"technologies":t,"entry_points":e,"files":len(rows),"root":dest})
+  file_rows.extend(rows);projects.append({"project_id":pid,"source_id":p["source_id"],"source_archive":p["archive"],"project_name":p["name"],"original_path":p["original_path"],"classification":p["classification"],"commerce_signals":p["signals"],"core_signals":p.get("core_signals",[]),"technologies":t,"entry_points":e,"files":len(rows),"root":dest})
+ # Preserve source-level files outside application roots so no loose useful source is lost.
+ for source_id,roots in source_roots.items():
+  src=source_extracted[source_id];dest=OUT/"01_PROJECTS"/source_id/"SOURCE_RESIDUALS"
+  residual_rows=copy_clean(src,dest,excluded,redactions,blocked_roots=roots)
+  if residual_rows:
+   archive_name=ARCHIVES[int(source_id[-2:])-1]["name"];pid=dest.relative_to(OUT).as_posix()
+   for r in residual_rows:r["project_id"]=pid;r["source_archive"]=archive_name
+   file_rows.extend(residual_rows)
+   projects.append({"project_id":pid,"source_id":source_id,"source_archive":archive_name,"project_name":"SOURCE_RESIDUALS","original_path":"[files outside detected project roots]","classification":"REVIEW_REQUIRED","commerce_signals":[],"core_signals":[],"technologies":[],"entry_points":[],"files":len(residual_rows),"root":dest})
  shutil.rmtree(temp,ignore_errors=True)
  for p in projects:
   rs=[x for x in file_rows if x["project_id"]==p["project_id"]];fn=slug(p["project_id"].replace("/","_"))+".csv"
