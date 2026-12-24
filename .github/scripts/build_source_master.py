@@ -293,7 +293,7 @@ def main():
    current=source_project["root"]/relative
    if not current.is_file() or current.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:continue
    body=current.read_text("utf-8",errors="ignore")
-      for specifier in re.findall(r"""(?:from|import)\s*["'](@/[^"']+|\.\.?/[^"']+)["']""",body):
+   for specifier in re.findall(r"""(?:from|import)\s*["'](@/[^"']+|\.\.?/[^"']+)["']""",body):
     if specifier.startswith("@/"):base_path=source_project["root"]/"src"/specifier[2:]
     else:base_path=current.parent/specifier
     possibilities=[base_path,Path(str(base_path)+".ts"),Path(str(base_path)+".tsx"),Path(str(base_path)+".js"),Path(str(base_path)+".jsx"),Path(str(base_path)+".json"),base_path/"index.ts",base_path/"index.tsx",base_path/"index.js"]
