@@ -1,0 +1,134 @@
+{
+  "repository": "adnanabderab2016-sys/Aghbari-Public-Archives",
+  "branch": "main",
+  "source_commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+  "archives": [
+    {
+      "source_id": "SOURCE_01",
+      "name": "4Project.rar",
+      "path": "4Project.rar",
+      "size_bytes": 19619147,
+      "git_blob_sha": "9e452d89261c56d246d7da99a9c486069ccad0c4",
+      "expected_git_blob_sha": "9e452d89261c56d246d7da99a9c486069ccad0c4",
+      "sha256": "a8bdc53aa62796c25f2d9e228d2b07e54a255bcf0ced11d812d00abdd55b3de6",
+      "commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+      "branch": "main",
+      "size_verified": true,
+      "git_blob_verified": true
+    },
+    {
+      "source_id": "SOURCE_02",
+      "name": "4ProjectNs20AndAhmes.rar",
+      "path": "4ProjectNs20AndAhmes.rar",
+      "size_bytes": 8845613,
+      "git_blob_sha": "b3ddeda30d8ddda0b5e0e14dbac298bccba1eced",
+      "expected_git_blob_sha": "b3ddeda30d8ddda0b5e0e14dbac298bccba1eced",
+      "sha256": "eb1ea9a7c5c3855f40f16501f1337b69d8003dfa46428e85389d7560cc33fbf8",
+      "commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+      "branch": "main",
+      "size_verified": true,
+      "git_blob_verified": true
+    },
+    {
+      "source_id": "SOURCE_03",
+      "name": "ahadnanmo4Project.rar",
+      "path": "ahadnanmo4Project.rar",
+      "size_bytes": 19344087,
+      "git_blob_sha": "0cfc2500e7cec927cfbe4514820af9ae185135b6",
+      "expected_git_blob_sha": "0cfc2500e7cec927cfbe4514820af9ae185135b6",
+      "sha256": "3d27cdc1898d75fcabccf02106fcff9aaf0087e4b9dcb0acb42dc4a2024372ee",
+      "commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+      "branch": "main",
+      "size_verified": true,
+      "git_blob_verified": true
+    },
+    {
+      "source_id": "SOURCE_04",
+      "name": "github-nsadnan20-ship-it-complete.zip",
+      "path": "github-nsadnan20-ship-it-complete.zip",
+      "size_bytes": 6683142,
+      "git_blob_sha": "cf72f769c73676612a69c76b3059a46b3dc08c31",
+      "expected_git_blob_sha": "cf72f769c73676612a69c76b3059a46b3dc08c31",
+      "sha256": "f7629f6962ff6db7ce8bbd492495c1cb1aec7c297f3c5ad12384736d719930d9",
+      "commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+      "branch": "main",
+      "size_verified": true,
+      "git_blob_verified": true
+    }
+  ],
+  "projects": [
+    {
+      "project_id": "01_PROJECTS/SOURCE_01/PROJECT_001_4project",
+      "source_id": "SOURCE_01",
+      "source_archive": "4Project.rar",
+      "project_name": "4Project",
+      "original_path": ".",
+      "classification": "REVIEW_REQUIRED",
+      "commerce_signals": [],
+      "technologies": [],
+      "entry_points": [],
+      "files": 3812,
+      "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_01_project_001_4project.csv"
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_02/PROJECT_002_4projectns20andahmes",
+      "source_id": "SOURCE_02",
+      "source_archive": "4ProjectNs20AndAhmes.rar",
+      "project_name": "4ProjectNs20AndAhmes",
+      "original_path": ".",
+      "classification": "REVIEW_REQUIRED",
+      "commerce_signals": [],
+      "technologies": [],
+      "entry_points": [],
+      "files": 3930,
+      "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_02_project_002_4projectns20an.csv"
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_03/PROJECT_003_ahadnanmo4project",
+      "source_id": "SOURCE_03",
+      "source_archive": "ahadnanmo4Project.rar",
+      "project_name": "ahadnanmo4Project",
+      "original_path": ".",
+      "classification": "REVIEW_REQUIRED",
+      "commerce_signals": [],
+      "technologies": [],
+      "entry_points": [],
+      "files": 2713,
+      "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_03_project_003_ahadnanmo4proj.csv"
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_04/PROJECT_004_github-nsadnan20-ship-it-complete",
+      "source_id": "SOURCE_04",
+      "source_archive": "github-nsadnan20-ship-it-complete.zip",
+      "project_name": "github-nsadnan20-ship-it-complete",
+      "original_path": ".",
+      "classification": "REVIEW_REQUIRED",
+      "commerce_signals": [],
+      "technologies": [],
+      "entry_points": [],
+      "files": 3220,
+      "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_04_project_004_github-nsadnan.csv"
+    }
+  ],
+  "counts": {
+    "archives": 4,
+    "projects": 4,
+    "files": 13675,
+    "duplicate_hash_groups": 3632,
+    "duplicate_copies_preserved": 8269,
+    "variant_groups": 0,
+    "feature_records": 8707,
+    "features_with_code_evidence": 8707,
+    "declaration_only": 0,
+    "licenses": 0,
+    "excluded_files": 55,
+    "excluded_projects": 0,
+    "redactions": 172
+  },
+  "verification": {
+    "archive_integrity": "see extraction report per archive",
+    "build_and_runtime_tests": "not run",
+    "lovable_free_limit": "not verified",
+    "lovable_access": "not tested"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "متجر الأغبري | Aghbari Commerce",
+  "short_name": "متجر الأغبري",
+  "description": "متجر الأغبري للتجارة بالجملة وإدارة الطلبات التجارية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fffdf5",
+  "theme_color": "#14532d",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "any",
+      "type": "image/x-icon"
+    }
+  ]
+}

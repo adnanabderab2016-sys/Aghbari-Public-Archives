@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "types": [
+      "node",
+      "vite/client",
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/lib/erp-connectors/readonly-sync.test.ts",
+    "src/lib/erp-connectors/supabase-checkpoint-store.test.ts",
+    "src/lib/erp-connectors/erp-read-sync-handler.test.ts",
+    "supabase/functions/_shared/erp-connectors/readonly-sync.ts",
+    "supabase/functions/_shared/erp-connectors/supabase-checkpoint-store.ts",
+    "supabase/functions/erp-read-sync/handler.ts",
+    "supabase/functions/erp-read-sync/index.ts"
+  ]
+}

@@ -1,0 +1,199 @@
+{
+  "archive": "github-nsadnan20-ship-it-complete.zip",
+  "created_utc": "2026-12-21T00:58:26.277017+00:00",
+  "source_upload": "4ProjectNs20AndAhmes.rar",
+  "source_archive_top_level": [
+    "Nasr6-main",
+    "free-dev-lab-main",
+    "nsadnan20-main",
+    "repo-resume-workspace-main"
+  ],
+  "projects": [
+    {
+      "name": "Nasr6",
+      "original_root": "Nasr6-main/Nasr6-main",
+      "archive_root": "projects/Nasr6",
+      "included_file_count": 615,
+      "package_manifests": [
+        "package.json"
+      ],
+      "lockfiles": [
+        "bun.lock",
+        "package-lock.json"
+      ],
+      "excluded_counts": {
+        "documentation_data_or_build_artifact": 11,
+        "excluded_directory": 163
+      }
+    },
+    {
+      "name": "nsadnan20",
+      "original_root": "nsadnan20-main/nsadnan20-main",
+      "archive_root": "projects/nsadnan20",
+      "included_file_count": 385,
+      "package_manifests": [
+        "package.json"
+      ],
+      "lockfiles": [
+        "bun.lock",
+        "package-lock.json"
+      ],
+      "excluded_counts": {
+        "documentation_data_or_build_artifact": 11,
+        "excluded_directory": 122
+      }
+    },
+    {
+      "name": "free-dev-lab",
+      "original_root": "free-dev-lab-main/free-dev-lab-main",
+      "archive_root": "projects/free-dev-lab",
+      "included_file_count": 535,
+      "package_manifests": [
+        "package.json"
+      ],
+      "lockfiles": [
+        "bun.lock"
+      ],
+      "excluded_counts": {
+        "environment_file": 1,
+        "documentation_data_or_build_artifact": 5,
+        "excluded_directory": 52
+      },
+      "environment_template": ".env.example"
+    },
+    {
+      "name": "repo-resume-workspace",
+      "original_root": "repo-resume-workspace-main/repo-resume-workspace-main",
+      "archive_root": "projects/repo-resume-workspace",
+      "included_file_count": 1614,
+      "package_manifests": [
+        "package.json",
+        "legacy/report-advisor/config-reference/package.json"
+      ],
+      "lockfiles": [
+        "bun.lock"
+      ],
+      "excluded_counts": {
+        "environment_file": 1,
+        "documentation_data_or_build_artifact": 12,
+        "excluded_directory": 427
+      },
+      "environment_template": ".env.example"
+    }
+  ],
+  "recovered_source_projects": [
+    {
+      "name": "Aghbari-Technologies--aghbari-commerce-evolved",
+      "archive_root": "recovered-sources/Aghbari-Technologies--aghbari-commerce-evolved",
+      "unique_relative_files": 6,
+      "total_including_preserved_variants": 6,
+      "different_variants": [],
+      "duplicate_identical_file_origins_collapsed": 0,
+      "omitted_docs_or_data_files": 2
+    },
+    {
+      "name": "Nasr1--verified-current-implementation",
+      "archive_root": "recovered-sources/Nasr1--verified-current-implementation",
+      "unique_relative_files": 9,
+      "total_including_preserved_variants": 9,
+      "different_variants": [],
+      "duplicate_identical_file_origins_collapsed": 9,
+      "omitted_docs_or_data_files": 6
+    },
+    {
+      "name": "Report-Engainall--aghbari-commerce",
+      "archive_root": "recovered-sources/Report-Engainall--aghbari-commerce",
+      "unique_relative_files": 46,
+      "total_including_preserved_variants": 46,
+      "different_variants": [],
+      "duplicate_identical_file_origins_collapsed": 44,
+      "omitted_docs_or_data_files": 4
+    },
+    {
+      "name": "Report-Engainall--aghbari-store",
+      "archive_root": "recovered-sources/Report-Engainall--aghbari-store",
+      "unique_relative_files": 8,
+      "total_including_preserved_variants": 10,
+      "different_variants": [
+        {
+          "relative_path": "src/pages/admin/AIAssistant.tsx",
+          "origin": "nsadnan20",
+          "archive_path": "recovered-sources/Report-Engainall--aghbari-store/variants/nsadnan20/src/pages/admin/AIAssistant.tsx",
+          "sha256": "b59943dd70b1646456f134578b812af5b93451308fab5e6c4c542d8d7e4c9398"
+        },
+        {
+          "relative_path": "src/pages/admin/PolicyCenter.tsx",
+          "origin": "nsadnan20",
+          "archive_path": "recovered-sources/Report-Engainall--aghbari-store/variants/nsadnan20/src/pages/admin/PolicyCenter.tsx",
+          "sha256": "0b530f07d418e208012315e79b955cd7124dd5f640017493522d997e81a39378"
+        }
+      ],
+      "duplicate_identical_file_origins_collapsed": 5,
+      "omitted_docs_or_data_files": 0
+    },
+    {
+      "name": "adnanabderab2016-sys--aladnan-electronics",
+      "archive_root": "recovered-sources/adnanabderab2016-sys--aladnan-electronics",
+      "unique_relative_files": 7,
+      "total_including_preserved_variants": 9,
+      "different_variants": [
+        {
+          "relative_path": "src/pages/PricingPage.tsx",
+          "origin": "nsadnan20",
+          "archive_path": "recovered-sources/adnanabderab2016-sys--aladnan-electronics/variants/nsadnan20/src/pages/PricingPage.tsx",
+          "sha256": "82b028c4fa5fa50284d0dd1d92442cef665b09523a6abd2b2dd7ffd510633cd9"
+        },
+        {
+          "relative_path": "src/pages/OrdersPage.tsx",
+          "origin": "nsadnan20",
+          "archive_path": "recovered-sources/adnanabderab2016-sys--aladnan-electronics/variants/nsadnan20/src/pages/OrdersPage.tsx",
+          "sha256": "9d326921269733a080a94519388bb06a85690e2613349d40bf42fad251792945"
+        }
+      ],
+      "duplicate_identical_file_origins_collapsed": 5,
+      "omitted_docs_or_data_files": 0
+    }
+  ],
+  "security": {
+    "excluded": [
+      ".env and other non-template environment files",
+      "private keys/certificates",
+      "database dumps/backups",
+      "fixture/sample/report CSV datasets"
+    ],
+    "kept_templates_found": [
+      "projects/free-dev-lab/.env.example",
+      "projects/repo-resume-workspace/.env.example"
+    ],
+    "credential_scan": "No private-key blocks, GitHub personal access tokens, AWS access keys, or JWT-shaped credential literals found. Two CI test literals were test-only placeholders.",
+    "generated_sanitized_templates": [
+      "projects/free-dev-lab/.env.example",
+      "projects/repo-resume-workspace/.env.example"
+    ]
+  },
+  "deduplication": {
+    "policy": "Complete standalone project trees are retained separately for independent operation. Exact duplicate files were collapsed only inside repeated READY_TO_REUSE source snapshots when the relative path and bytes matched; divergent variants are retained.",
+    "main_snapshots": {
+      "Nasr6_vs_nsadnan20_same_path_files_compared": 369,
+      "same_bytes": 279,
+      "different_bytes": 90,
+      "unique_paths_Nasr6": 246,
+      "unique_paths_nsadnan20": 16,
+      "note": "Both project trees remain complete; they are not collapsed because each is a distinct source snapshot with independent build manifests and divergent code."
+    }
+  },
+  "excluded_content": [
+    "documentation and reports (*.md, *.mdx, *.rst, *.adoc, non-operational *.txt)",
+    "docs/ folders",
+    "fixtures and realistic-reports folders",
+    "node_modules/build/cache/test-result output",
+    "CSV data/report datasets",
+    "local environment files and credential files",
+    "binary database dumps and backups"
+  ],
+  "totals": {
+    "primary_projects": 4,
+    "recovered_source_projects": 5,
+    "included_files": 3227
+  }
+}

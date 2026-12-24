@@ -1,0 +1,30 @@
+{
+  "commit": "f31206d8c25d5e566437157d8a3e3cbfbd2d80b5",
+  "projects": [
+    {
+      "project_id": "01_PROJECTS/SOURCE_01/PROJECT_001_4project",
+      "source_archive": "4Project.rar",
+      "dependencies": {},
+      "entry_points": []
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_02/PROJECT_002_4projectns20andahmes",
+      "source_archive": "4ProjectNs20AndAhmes.rar",
+      "dependencies": {},
+      "entry_points": []
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_03/PROJECT_003_ahadnanmo4project",
+      "source_archive": "ahadnanmo4Project.rar",
+      "dependencies": {},
+      "entry_points": []
+    },
+    {
+      "project_id": "01_PROJECTS/SOURCE_04/PROJECT_004_github-nsadnan20-ship-it-complete",
+      "source_archive": "github-nsadnan20-ship-it-complete.zip",
+      "dependencies": {},
+      "entry_points": []
+    }
+  ],
+  "note": "Dependency declarations only; installs and builds were not run."
+}

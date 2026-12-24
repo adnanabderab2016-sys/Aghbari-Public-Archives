@@ -1,0 +1,29 @@
+{
+  "extends": "./tsconfig.p1-typecheck.json",
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true
+  },
+  "include": [
+    "e2e/helpers/customer-orders-keyboard-test.ts",
+    "e2e/storefront-price-visibility.spec.ts",
+    "e2e/critical-path.spec.ts",
+    "e2e/checkout-lost-response-replay.spec.ts",
+    "e2e/admin-category-tree.spec.ts",
+    "e2e/admin-error-log.spec.ts",
+    "e2e/product-image-upload-admin.spec.ts",
+    "e2e/profile-session-isolation.spec.ts",
+    "e2e/unified-import-center.spec.ts",
+    "src/components/CustomerLoyaltyWalletPage.tsx",
+    "src/components/CustomerLoyaltyWalletPage.test.tsx",
+    "src/components/CustomerRouteShell.test.tsx",
+    "src/components/StorefrontCustomerHub.tsx",
+    "src/components/StorefrontCustomerHub.test.tsx",
+    "src/components/StorefrontCustomerNav.tsx",
+    "src/components/StorefrontCustomerNav.test.tsx",
+    "src/lib/customer-loyalty-wallet-export.ts",
+    "src/lib/customer-loyalty-wallet-export.test.ts",
+    "src/routeTree.gen.ts",
+    "src/routes/loyalty.tsx"
+  ]
+}
