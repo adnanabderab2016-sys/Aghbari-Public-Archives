@@ -1,0 +1,55 @@
+name: Build Aghbari source master
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-source-master.yml"
+      - ".github/scripts/build_source_master.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: aghbari-source-master
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Install RAR extraction utility
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unar
+      - name: Build and verify source library
+        run: python3 .github/scripts/build_source_master.py
+      - name: Upload generated outputs for recovery
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aghbari-source-master-build
+          path: |
+            AGHBARI-COMMERCE-SOURCE-MASTER/
+            AGHBARI-COMMERCE-COMPLETE-SOURCE-MASTER.zip
+            AGHBARI-COMMERCE-LOVABLE-PACKAGES/
+          if-no-files-found: warn
+          compression-level: 0
+          retention-days: 30
+      - name: Commit generated library to repository root
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add AGHBARI-COMMERCE-SOURCE-MASTER AGHBARI-COMMERCE-COMPLETE-SOURCE-MASTER.zip AGHBARI-COMMERCE-LOVABLE-PACKAGES
+          git diff --cached --stat
+          git commit -m "Build verified Aghbari commerce source master"
+          git push origin HEAD:main

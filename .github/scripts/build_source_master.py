@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+import csv, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, urllib.request
+from collections import defaultdict
+from pathlib import Path
+from difflib import SequenceMatcher
+
+ROOT=Path.cwd(); OUT=ROOT/"AGHBARI-COMMERCE-SOURCE-MASTER"; PKG=ROOT/"AGHBARI-COMMERCE-LOVABLE-PACKAGES"
+COMMIT="f31206d8c25d5e566437157d8a3e3cbfbd2d80b5"; REPO="adnanabderab2016-sys/Aghbari-Public-Archives"
+ARCHIVES=[
+ {"name":"4Project.rar","size":19619147,"blob":"9e452d89261c56d246d7da99a9c486069ccad0c4"},
+ {"name":"4ProjectNs20AndAhmes.rar","size":8845613,"blob":"b3ddeda30d8ddda0b5e0e14dbac298bccba1eced"},
+ {"name":"ahadnanmo4Project.rar","size":19344087,"blob":"0cfc2500e7cec927cfbe4514820af9ae185135b6"},
+ {"name":"github-nsadnan20-ship-it-complete.zip","size":6683142,"blob":"cf72f769c73676612a69c76b3059a46b3dc08c31"}]
+SKIP_DIR={".git","node_modules",".next",".nuxt",".turbo",".cache","coverage","dist","build","out","tmp","temp","playwright-report","test-results"}
+SKIP_EXT={".log",".tmp",".swp",".bak",".old",".cache",".pyc"}
+TEXT_EXT={".ts",".tsx",".js",".jsx",".mjs",".cjs",".json",".md",".mdx",".sql",".prisma",".graphql",".gql",".toml",".yaml",".yml",".xml",".html",".css",".scss",".sass",".less",".txt",".sh",".py",".csv"}
+TERMS=["aghbari","commerce","ecommerce","e-commerce","store","shop","catalog","product","cart","checkout","order","invoice","payment","customer","supplier","inventory","stock","warehouse","purchase","shipping","delivery","return","price","wholesale","mutakamel","onyx","whatsapp","branch","reservation","procurement"]
+CORE=["cart","checkout","order","inventory","warehouse","supplier","payment","invoice","purchase","shipping","delivery","return","wholesale","commerce","ecommerce","mutakamel","onyx"]
+SECRET=[
+ (re.compile(r'(?i)(SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["\x27]?)[A-Za-z0-9._-]{20,}'),"supabase-service-role"),
+ (re.compile(r'(?i)((?:api[_-]?key|access[_-]?token|secret|password|passwd|client[_-]?secret)\s*[:=]\s*["\x27]?)[A-Za-z0-9/+_.=-]{16,}'),"credential-assignment"),
+ (re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----'),"private-key"),
+ (re.compile(r'(?i)(Bearer\s+)[A-Za-z0-9._~-]{24,}'),"bearer-token"),
+ (re.compile(r'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),"github-token"),
+ (re.compile(r'\bsk-[A-Za-z0-9_-]{24,}\b'),"service-token"),
+ (re.compile(r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b'),"jwt")]
+def sha(p):
+ h=hashlib.sha256()
+ with open(p,"rb") as f:
+  for b in iter(lambda:f.read(1048576),b""):h.update(b)
+ return h.hexdigest()
+def blob(data):return hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
+def csvout(p,rows,fields):
+ p.parent.mkdir(parents=True,exist_ok=True)
+ with open(p,"w",newline="",encoding="utf-8-sig") as f:
+  w=csv.DictWriter(f,fieldnames=fields,extrasaction="ignore");w.writeheader()
+  for r in rows:w.writerow({k:r.get(k,"") for k in fields})
+def zip_extract(zp,dest):
+ dest.mkdir(parents=True,exist_ok=True)
+ with zipfile.ZipFile(zp) as z:
+  for inf in z.infolist():
+   target=(dest/inf.filename).resolve()
+   if dest.resolve() not in target.parents and target!=dest.resolve():raise RuntimeError("ZIP path traversal blocked: "+inf.filename)
+   if inf.is_dir():target.mkdir(parents=True,exist_ok=True);continue
+   target.parent.mkdir(parents=True,exist_ok=True)
+   with z.open(inf) as src,target.open("wb") as dst:shutil.copyfileobj(src,dst)
+  bad=z.testzip()
+  if bad:raise RuntimeError("ZIP CRC failure: "+bad)
+def rar_extract(src,dest):
+ dest.mkdir(parents=True,exist_ok=True)
+ if shutil.which("unar"):cmd=["unar","-q","-o",str(dest),str(src)]
+ elif shutil.which("7z"):cmd=["7z","x","-y","-o"+str(dest),str(src)]
+ elif shutil.which("bsdtar"):cmd=["bsdtar","-xf",str(src),"-C",str(dest)]
+ else:raise RuntimeError("No RAR extractor available")
+ cp=subprocess.run(cmd,capture_output=True,text=True)
+ if cp.returncode:raise RuntimeError((cp.stderr or cp.stdout)[-1600:])
+def nested_extract(root,reports):
+ queue=[(root,0)];seen=set()
+ while queue:
+  folder,depth=queue.pop(0)
+  if depth>=4:continue
+  for p in list(folder.rglob("*")):
+   if not p.is_file() or p.suffix.lower() not in {".zip",".rar"}:continue
+   key=(str(p),p.stat().st_size)
+   if key in seen:continue
+   seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
+   try:
+    zip_extract(p,dest) if p.suffix.lower()==".zip" else rar_extract(p,dest)
+    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded"})
+    p.unlink();queue.append((dest,depth+1))
+   except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
+def project_roots(ex):
+ cand=set()
+ for p in ex.rglob("package.json"):
+  if not any(x in SKIP_DIR for x in p.parts):cand.add(p.parent)
+ for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
+  for p in ex.rglob(marker):
+   if not any(x in SKIP_DIR for x in p.parts):cand.add(p.parent)
+ if not cand and any(p.suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for p in ex.rglob("*") if p.is_file()):cand.add(ex)
+ ordered=sorted(cand,key=lambda p:(len(p.parts),str(p)));keep=[]
+ for c in ordered:
+  if not any(k==c or k in c.parents for k in keep):keep.append(c)
+ return keep or ([ex] if any(ex.iterdir()) else [])
+def signals(root):
+ found=set();core=set()
+ for p in root.rglob("*"):
+  if not p.is_file() or any(x in SKIP_DIR for x in p.parts):continue
+  if p.stat().st_size>600000 or (p.suffix.lower() not in TEXT_EXT and p.name.lower() not in {"dockerfile","makefile"}):continue
+  try:s=(str(p.relative_to(root))+" "+p.read_text("utf-8",errors="ignore")[:70000]).lower()
+  except Exception:continue
+  found.update(t for t in TERMS if t in s);core.update(t for t in CORE if t in s)
+ return found,core
+def slug(s):return (re.sub(r"[^A-Za-z0-9._-]+","-",s).strip("-").lower() or "project")[:48]
+def tech(root):
+ t=[];entry=[]
+ try:
+  d=json.loads((root/"package.json").read_text(encoding="utf-8"));deps={**d.get("dependencies",{}),**d.get("devDependencies",{})}
+  for n in ["react","@tanstack/react-start","vite","next","typescript","tailwindcss","@supabase/supabase-js","drizzle-orm","prisma","express","zod"]:
+   if n in deps:t.append(n+"@"+str(deps[n]))
+ except Exception:pass
+ for c in ["src/main.tsx","src/main.ts","src/App.tsx","app/page.tsx","src/routes","app/routes","pages","supabase","prisma","drizzle"]:
+  if (root/c).exists():entry.append(c)
+ return t,entry
+def skip_reason(rel,name):
+ if any(x in Path(rel).parts[:-1] for x in SKIP_DIR):return "dependency_or_build_cache"
+ low=name.lower()
+ if low==".env" or (low.startswith(".env.") and low not in {".env.example",".env.sample",".env.template"}):return "environment_file_excluded"
+ if low.endswith((".pem",".key",".p12",".pfx",".keystore")):return "private_key_material"
+ if Path(name).suffix.lower() in SKIP_EXT:return "temporary_or_log"
+ if low in {"thumbs.db",".ds_store"}:return "os_metadata"
+ return ""
+def copy_clean(src,dst,excluded,redactions):
+ rows=[]
+ for base,dirs,files in os.walk(src):
+  rb=Path(base).relative_to(src);dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  for name in files:
+   p=Path(base)/name;rel=(rb/name).as_posix();reason=skip_reason(rel,name)
+   if reason:excluded.append({"project_path":str(dst),"file_path":rel,"reason":reason});continue
+   if p.is_symlink():
+    target=os.readlink(p)
+    if os.path.isabs(target) or ".." in Path(target).parts:
+     excluded.append({"project_path":str(dst),"file_path":rel,"reason":"unsafe_symlink"});continue
+    q=dst/rel;q.parent.mkdir(parents=True,exist_ok=True);q.write_text("SYMLINK_TARGET="+target);continue
+   try:data=p.read_bytes()
+   except Exception as e:excluded.append({"project_path":str(dst),"file_path":rel,"reason":"read_error:"+str(e)[:100]});continue
+   if p.suffix.lower() in TEXT_EXT or p.name.lower() in {"dockerfile","makefile"}:
+    try:
+     txt=data.decode("utf-8")
+     if p.suffix.lower() in {".csv",".json",".sql"} and len(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}",txt))>=3:
+      excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_data_export_multiple_emails"});continue
+     if p.suffix.lower() in {".csv",".json"} and len(re.findall(r"(?:\+?967|00967|7[0-9])[0-9 ()-]{7,}",txt))>=5:
+      excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_phone_data_export"});continue
+     for pat,label in SECRET:
+      def sub(m):
+       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":label,"action":"value_redacted"})
+       return (m.group(1)+"<REDACTED>") if m.lastindex else "<REDACTED>"
+      txt=pat.sub(sub,txt)
+     data=txt.encode()
+    except UnicodeDecodeError:pass
+   q=dst/rel;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(data)
+   rows.append({"project_id":str(dst),"file_path":rel,"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"extension":p.suffix.lower(),"binary":str(p.suffix.lower() not in TEXT_EXT).lower()})
+ return rows
+def symbols(p,txt):
+ lines=txt.splitlines();out=[]
+ if p.suffix.lower() in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:
+  pats=[re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([\w$]+)"),re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>"),re.compile(r"^\s*(?:export\s+)?class\s+([\w$]+)")]
+  for i,line in enumerate(lines):
+   for pat in pats:
+    m=pat.search(line)
+    if m:
+     ex=" ".join(lines[i:min(i+5,len(lines))]).strip()
+     real=bool(re.search(r"=>|return\b|await\b|throw\b|\.insert\b|\.update\b|\.select\b|fetch\(|useState|<\w",ex)) or (i+1<len(lines) and bool(lines[i+1].strip()))
+     out.append((m.group(1),i+1,ex[:220],real));break
+ elif p.suffix.lower()==".sql":
+  for i,line in enumerate(lines):
+   m=re.search(r"(?i)\bCREATE\s+(?:OR\s+REPLACE\s+)?(FUNCTION|TRIGGER|TABLE|POLICY|INDEX|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_\".]+)",line)
+   if m:out.append((m.group(2),i+1," ".join(lines[i:min(i+5,len(lines))])[:220],True))
+ return out
+def zip_tree(zp,paths,base):
+ with zipfile.ZipFile(zp,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+  for p in paths:
+   if p.is_file():z.write(p,p.relative_to(base).as_posix())
+   elif p.is_dir():
+    for f in p.rglob("*"):
+     if f.is_file():z.write(f,f.relative_to(base).as_posix())
+ with zipfile.ZipFile(zp) as z:
+  bad=z.testzip()
+  if bad:raise RuntimeError("Generated ZIP verification failed: "+bad)
+def main():
+ for p in [OUT,PKG]:
+  if p.exists():shutil.rmtree(p)
+ (OUT/"00_START_HERE/PROJECT_FILE_INDEXES").mkdir(parents=True);(OUT/"01_PROJECTS").mkdir();(OUT/"02_CROSS_PROJECT_FEATURE_MAP").mkdir()
+ (PKG/"PACKAGE_MANIFESTS").mkdir(parents=True)
+ reports=[];archive_meta=[];candidates=[]
+ with tempfile.TemporaryDirectory(prefix="aghbari-src-") as td:
+  temp=Path(td)
+  for n,a in enumerate(ARCHIVES,1):
+   f=ROOT/a["name"]
+   if not f.exists():
+    url=f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{a['name']}"
+    with urllib.request.urlopen(url,timeout=120) as r,f.open("wb") as w:shutil.copyfileobj(r,w)
+   data=f.read_bytes();bsha=blob(data);valid=(len(data)==a["size"] and bsha==a["blob"])
+   archive_meta.append({"source_id":f"SOURCE_{n:02d}","name":a["name"],"path":a["name"],"size_bytes":len(data),"git_blob_sha":bsha,"expected_git_blob_sha":a["blob"],"sha256":hashlib.sha256(data).hexdigest(),"commit":COMMIT,"branch":"main","size_verified":len(data)==a["size"],"git_blob_verified":bsha==a["blob"]})
+   if not valid:reports.append({"archive":a["name"],"status":"SOURCE_INTEGRITY_MISMATCH","destination":"","notes":"Size or Git Blob SHA-1 mismatch"});continue
+   ex=temp/f"SOURCE_{n:02d}"
+   try:
+    zip_extract(f,ex) if f.suffix.lower()==".zip" else rar_extract(f,ex)
+    nested_extract(ex,reports);reports.append({"archive":a["name"],"status":"EXTRACTED","destination":f"SOURCE_{n:02d}","notes":"Outer archive integrity and extraction succeeded"})
+    for root in project_roots(ex):
+     sig,core=signals(root);name=root.name if root!=ex else f.stem
+     analytics=any(x in name.lower() for x in ["analytics","reporting","business-intelligence","bi-portal"]) and not core
+     cls="COMMERCE_RELEVANT" if core or len(sig)>=2 or any(x in name.lower() for x in ["aghbari","commerce","store","shop"]) else ("EXCLUDED_UNRELATED" if analytics else "REVIEW_REQUIRED")
+     candidates.append({"source_id":f"SOURCE_{n:02d}","archive":a["name"],"root":root,"original_path":str(root.relative_to(ex)) or ".","name":name,"signals":sorted(sig),"classification":cls})
+   except Exception as e:reports.append({"archive":a["name"],"status":"EXTRACTION_FAILED","destination":"","notes":str(e)[:1400]})
+ excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":"Standalone analytics/reporting project without commerce-core evidence"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
+ selected=[p for p in candidates if p["classification"]!="EXCLUDED_UNRELATED"]
+ excluded=[];redactions=[];file_rows=[];projects=[]
+ for p in selected:
+  i=len(projects)+1;dest=OUT/"01_PROJECTS"/p["source_id"]/(f"PROJECT_{i:03d}_{slug(p['name'])}")
+  dest.mkdir(parents=True,exist_ok=True);rows=copy_clean(p["root"],dest,excluded,redactions);t,e=tech(dest)
+  (dest/"SOURCE_PROVENANCE.md").write_text("Archive: "+p["archive"]+"\nOriginal extracted path: "+p["original_path"]+"\nClassification: "+p["classification"]+"\nSignals: "+", ".join(p["signals"])+"\nTechnologies: "+", ".join(t)+"\nLikely entry points: "+", ".join(e)+"\nPinned source commit: "+COMMIT+"\n",encoding="utf-8")
+  pid=dest.relative_to(OUT).as_posix()
+  for r in rows:r["project_id"]=pid;r["source_archive"]=p["archive"]
+  file_rows.extend(rows);projects.append({"project_id":pid,"source_id":p["source_id"],"source_archive":p["archive"],"project_name":p["name"],"original_path":p["original_path"],"classification":p["classification"],"commerce_signals":p["signals"],"technologies":t,"entry_points":e,"files":len(rows),"root":dest})
+ for p in projects:
+  rs=[x for x in file_rows if x["project_id"]==p["project_id"]];fn=slug(p["project_id"].replace("/","_"))+".csv"
+  csvout(OUT/"00_START_HERE/PROJECT_FILE_INDEXES"/fn,rs,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"]);p["file_index"]="00_START_HERE/PROJECT_FILE_INDEXES/"+fn
+ features=[]
+ for p in projects:
+  for f in (OUT/p["project_id"]).rglob("*"):
+   if not f.is_file() or f.name=="SOURCE_PROVENANCE.md" or f.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs",".sql"}:continue
+   txt=f.read_text("utf-8",errors="ignore");syms=symbols(f,txt)
+   if not syms:continue
+   rel=f.relative_to(OUT).as_posix();actual=[x for x in syms if x[3]]
+   features.append({"feature_id":f"F{len(features)+1:05d}","catalog_level":"MODULE" if len(syms)>1 else "REUSABLE_UTILITY","feature_name":f.stem.replace("-"," ").replace("_"," ").title(),"description":"Symbols with in-file implementation evidence; retrieval aid, not a runtime or completeness assertion.","feature_type":"SQL" if f.suffix.lower()==".sql" else ("PAGE_OR_COMPONENT" if any(x in rel.lower() for x in ["/pages/","/routes/","page.","component","screen"]) else "MODULE"),"source_archive":p["source_archive"],"project":p["project_id"],"file_path":rel,"symbol_name":";".join(x[0] for x in syms[:12]),"evidence_location":";".join(str(x[1]) for x in syms[:12]),"implementation_evidence":syms[0][2],"implementation_status":"VERIFIED_PARTIAL" if actual else "DECLARATION_ONLY","verification_status":"CODE_BODY_INSPECTED" if actual else "DECLARATION_ONLY","dependencies":"See package manifest and dependency map","related_features":"","notes":f"{len(syms)} symbols grouped at file/module level; no runtime test inferred."})
+ csvout(OUT/"00_START_HERE/FEATURE_CATALOG.csv",features,["feature_id","catalog_level","feature_name","description","feature_type","source_archive","project","file_path","symbol_name","evidence_location","implementation_evidence","implementation_status","verification_status","dependencies","related_features","notes"])
+ byhash=defaultdict(list);bypath=defaultdict(list)
+ for r in file_rows:byhash[r["sha256"]].append(r);bypath[r["file_path"]].append(r)
+ dup=[v for v in byhash.values() if len(v)>1];variants=[]
+ for path,items in bypath.items():
+  if len(items)<2 or len({x["sha256"] for x in items})<2:continue
+  bodies=[]
+  for x in items:
+   q=OUT/x["project_id"]/x["file_path"]
+   try:bodies.append(q.read_text("utf-8",errors="ignore")[:40000])
+   except Exception:bodies.append("")
+  ratio=SequenceMatcher(None,bodies[0],bodies[1]).ratio() if len(bodies)>1 and bodies[0] and bodies[1] else 0
+  variants.append({"file_or_feature":path,"variant_paths":";".join(x["project_id"]+"/"+x["file_path"] for x in items),"source_archives":";".join(sorted({x["source_archive"] for x in items})),"functional_differences":"Different hashes; similarity is only a review signal, not proof of semantic equivalence.","evidence":";".join(x["sha256"] for x in items),"primary_version":"","selection_reason":"No version chosen without reliable Git history or functional review.","unique_additions_preserved":"All variants retained","duplicate_required_by_project":"yes","similarity_candidate":round(ratio,3)})
+ csvout(OUT/"00_START_HERE/FILE_VARIANTS.csv",variants,["file_or_feature","variant_paths","source_archives","functional_differences","evidence","primary_version","selection_reason","unique_additions_preserved","duplicate_required_by_project","similarity_candidate"])
+ csvout(OUT/"00_START_HERE/ALL_PROJECT_FILES.csv",file_rows,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"])
+ csvout(OUT/"00_START_HERE/EXCLUDED_FILES.csv",excluded,["project_path","file_path","reason"])
+ csvout(OUT/"00_START_HERE/EXCLUDED_PROJECTS.csv",excluded_projects,["source_archive","project","path","reason"])
+ csvout(OUT/"00_START_HERE/ARCHIVE_EXTRACTION_REPORT.csv",reports,["archive","status","destination","notes"])
+ csvout(OUT/"00_START_HERE/SECURITY_REDACTIONS.csv",redactions,["project_path","file_path","secret_class","action"])
+ licenses=[]
+ for p in projects:
+  for f in (OUT/p["project_id"]).rglob("*"):
+   if f.is_file() and re.search(r"(?i)^(license|licence|notice|copyright|copying)(\.|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
+ csvout(OUT/"00_START_HERE/LICENSE_INDEX.csv",licenses,["project","file_path","sha256"])
+ depmap={"commit":COMMIT,"projects":[],"note":"Dependency declarations only; installs and builds were not run."}
+ for p in projects:
+  root=OUT/p["project_id"];deps={}
+  for fn in ["package.json","requirements.txt","pyproject.toml","Cargo.toml","go.mod"]:
+   q=root/fn
+   if q.exists():
+    if fn=="package.json":
+     try:
+      d=json.loads(q.read_text());deps[fn]={"name":d.get("name"),"scripts":d.get("scripts",{}),"dependencies":d.get("dependencies",{}),"devDependencies":d.get("devDependencies",{}),"workspaces":d.get("workspaces")}
+     except Exception:deps[fn]={"path":str(q.relative_to(OUT)),"parse":"failed"}
+    else:deps[fn]={"path":str(q.relative_to(OUT))}
+  depmap["projects"].append({"project_id":p["project_id"],"source_archive":p["source_archive"],"dependencies":deps,"entry_points":p["entry_points"]})
+ depfile=OUT/"02_CROSS_PROJECT_FEATURE_MAP/DEPENDENCY_MAP.json";depfile.write_text(json.dumps(depmap,ensure_ascii=False,indent=2))
+ csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv",features,["feature_id","feature_name","source_archive","project","file_path","symbol_name","implementation_status"])
+ package_rows=[]
+ for order,p in enumerate(projects,2):
+  root=OUT/p["project_id"];name=slug(root.name).upper()+".zip";zp=PKG/name
+  zip_tree(zp,[root,OUT/p["file_index"]],OUT)
+  manifest=[{"package_id":slug(root.name),"project":p["project_id"],"file_path":x["file_path"],"sha256":x["sha256"],"size_bytes":x["size_bytes"],"dependencies":"see package.json / dependency map"} for x in file_rows if x["project_id"]==p["project_id"]]
+  csvout(PKG/"PACKAGE_MANIFESTS"/(slug(root.name)+".csv"),manifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
+  package_rows.append({"package_id":slug(root.name).upper(),"package_file":name,"purpose":"Independent project bundle with complete retained files and its file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":"false"})
+ # Compact central index; detailed SHA-256 inventories remain per-project.
+ summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions)}
+ source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
+ (OUT/"00_START_HERE/SOURCE_INDEX.json").write_text(json.dumps(source_index,ensure_ascii=False,indent=2))
+ guide=f"""# مكتبة مصادر متجر الأغبري — نقطة البداية
+
+هذه مكتبة مرجعية للمشاريع التجارية المستخرجة من أربعة أرشيفات مثبتة عند الالتزام {COMMIT}. ليست تطبيقاً واحداً جاهزاً للدمج؛ حافظ على استقلال المشاريع واعتمادياتها.
+
+## آلية الاستخدام في Lovable
+1. ارفع AGHBARI-REFERENCE-KIT.zip أولاً مرة واحدة.
+2. اقرأ SOURCE_INDEX.json وFEATURE_CATALOG.csv وFILE_VARIANTS.csv وDEPENDENCY_MAP.json.
+3. لكل مهمة، ابحث في LOVABLE_UPLOAD_PACKAGES.csv وارفع حزمة المشروع المرتبطة فقط.
+4. افتح الملفات المحددة في سجل الميزة وفهرس المشروع. لا تعِد تحليل كل الأرشيفات أو المشاريع في كل مهمة.
+5. أعد استخدام التنفيذ المناسب وأكمل الجزئي قبل بناء بديل.
+6. حافظ على استقلال المشاريع والتراخيص، ولا تستنتج التوافق دون مراجعة الاعتماديات.
+
+> هذه المكتبة هي مرجع المصادر المتراكم للأعمال البرمجية السابقة لمتجر الأغبري. لا تبدأ من الصفر ولا تعِد تحليل المصادر كاملة في كل مهمة.
+> ابدأ من الفهارس؛ حدّد الملف والرمز وموضع التنفيذ، ثم افتح الكود المقابل فقط.
+> أعد الاستخدام أولاً وأكمل التنفيذ الجزئي قبل إنشاء كود بديل.
+> لا تعتبر أي سجل ميزة مكتملة لمجرد ظهوره في الفهرس. VERIFIED_PARTIAL يعني وجود رمز وجسم كود، ولا يثبت نجاح الاختبارات أو اكتمال المتطلبات.
+
+## الملفات
+- SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
+- FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
+- FILE_VARIANTS.csv: اختلافات الملفات؛ التشابه ليس دليلاً على التكافؤ الوظيفي.
+- PROJECT_FILE_INDEXES/: بصمات SHA-256 التفصيلية لكل مشروع.
+- 02_CROSS_PROJECT_FEATURE_MAP/: خريطة الاعتماديات والفهرس العابر للمشاريع.
+- ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_*.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: نتائج الاستخراج والاستبعاد والأمن والتراخيص.
+
+لم يتم تشغيل التطبيقات أو اختبارات قواعد البيانات/RLS. حد Lovable المجاني والوصول من حسابه لم يتم التحقق منهما؛ راجع free_limit_verified=false.
+"""
+ (OUT/"00_START_HERE/LOVABLE_START_HERE.md").write_text(guide,encoding="utf-8")
+ # Reference-kit CSV is generated before zipping; its own size/hash are in the external central manifest.
+ refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"false"}
+ csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",[refrow]+package_rows,["package_id","package_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
+ ref=PKG/"AGHBARI-REFERENCE-KIT.zip"
+ refpaths=[OUT/"00_START_HERE/LOVABLE_START_HERE.md",OUT/"00_START_HERE/SOURCE_INDEX.json",OUT/"00_START_HERE/FEATURE_CATALOG.csv",OUT/"00_START_HERE/FILE_VARIANTS.csv",OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",depfile,OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv"]
+ zip_tree(ref,refpaths,OUT)
+ refmanifest=[{"package_id":"REFERENCE-KIT","project":"all","file_path":p.relative_to(OUT).as_posix(),"sha256":sha(p),"size_bytes":p.stat().st_size,"dependencies":"none"} for p in refpaths]
+ csvout(PKG/"PACKAGE_MANIFESTS/REFERENCE-KIT.csv",refmanifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
+ package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":"false"})
+ csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",package_rows,["package_id","package_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
+ # Complete hash ledger is in the master folder, excluding only the ledger itself.
+ sums=OUT/"00_START_HERE/SHA256SUMS.txt"
+ with sums.open("w",encoding="utf-8") as f:
+  for q in sorted(x for x in OUT.rglob("*") if x.is_file() and x!=sums):f.write(sha(q)+"  "+q.relative_to(OUT).as_posix()+"\n")
+ errors=[]
+ for x in file_rows:
+  q=OUT/x["project_id"]/x["file_path"]
+  if not q.exists() or sha(q)!=x["sha256"]:errors.append(str(q))
+ full=ROOT/"AGHBARI-COMMERCE-COMPLETE-SOURCE-MASTER.zip"
+ if full.exists():full.unlink()
+ zip_tree(full,[OUT],ROOT)
+ result={**summary,"archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),"archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),"reference_kit_bytes":ref.stat().st_size,"complete_zip_bytes":full.stat().st_size,"complete_zip_sha256":sha(full),"library_folder_bytes":sum(x.stat().st_size for x in OUT.rglob("*") if x.is_file()),"index_validation_errors":errors[:20],"lovable_free_limit_verified":False,"lovable_access_verified":False}
+ (PKG/"BUILD_RESULT.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+ if result["archives_failed"] or errors:sys.exit(2)
+ print(json.dumps(result,ensure_ascii=False,indent=2))
+if __name__=="__main__":main()
