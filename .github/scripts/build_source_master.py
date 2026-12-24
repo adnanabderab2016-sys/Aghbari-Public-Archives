@@ -230,21 +230,25 @@ def main():
      if (root/"package.json").exists():
       try:package_text=(root/"package.json").read_text("utf-8",errors="ignore")[:12000]
       except Exception:pass
-     descriptor=(name+" "+readme+" "+package_text+" "+str(root.relative_to(ex))).lower()
-     clearly_unrelated=(
-      ("free dev engine" in descriptor) or
-      ("repo-resume-workspace" in name.lower()) or
-      (("report-advisor" in descriptor or "business intelligence application" in descriptor) and not core)
-     )
+     route_text=""
+     for route_file in ["src/routes/index.tsx","src/routes/analyze.tsx","src/routes/dashboard.tsx","src/App.tsx"]:
+      route_path=root/route_file
+      if route_path.exists():
+       try:route_text+=" "+route_path.read_text("utf-8",errors="ignore")[:12000]
+       except Exception:pass
+     descriptor=(name+" "+readme+" "+package_text+" "+route_text+" "+str(root.relative_to(ex))).lower()
+     is_standalone_bi=("منصة ذكاء الأعمال والقرار" in descriptor or "مستشار التقارير" in descriptor or "report-advisor" in descriptor or "business intelligence application" in descriptor)
+     clearly_unrelated=("free dev engine" in descriptor or "repo-resume-workspace" in name.lower() or (is_standalone_bi and not any(token in name.lower() for token in ["aghbari-commerce","storefront"])))
      if clearly_unrelated:
+      reason="Standalone BI / Report-Advisor workspace outside the commerce application scope" if is_standalone_bi else "Independent non-commerce workspace outside the commerce application scope"
       cls="EXCLUDED_UNRELATED"
      elif core or any(x in name.lower() for x in ["aghbari","storefront","nasr1","nasr2","nasr5","nasr6","nsadnan20","frombegning"]):
       cls="COMMERCE_RELEVANT"
      else:
       cls="REVIEW_REQUIRED"
-     candidates.append({"source_id":f"SOURCE_{n:02d}","archive":a["name"],"root":root,"original_path":str(root.relative_to(ex)) or ".","name":name,"signals":sorted(sig),"core_signals":sorted(core),"classification":cls})
+     candidates.append({"source_id":f"SOURCE_{n:02d}","archive":a["name"],"root":root,"original_path":str(root.relative_to(ex)) or ".","name":name,"signals":sorted(sig),"core_signals":sorted(core),"classification":cls,"exclude_reason":locals().get("reason","")})
    except Exception as e:reports.append({"archive":a["name"],"status":"EXTRACTION_FAILED","destination":"","notes":str(e)[:1400]})
- excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":"Identified as an independent Free Dev Engine / Report-Advisor workspace, outside the commerce application scope"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
+ excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":p.get("exclude_reason") or "Independent non-commerce workspace outside the commerce application scope"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
  selected=[p for p in candidates if p["classification"]!="EXCLUDED_UNRELATED"]
  excluded=[];redactions=[];file_rows=[];projects=[]
  for p in selected:
