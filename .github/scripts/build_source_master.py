@@ -250,7 +250,81 @@ def main():
    except Exception as e:reports.append({"archive":a["name"],"status":"EXTRACTION_FAILED","destination":"","notes":str(e)[:1400]})
  excluded_projects=[{"source_archive":p["archive"],"project":p["name"],"path":p["original_path"],"reason":p.get("exclude_reason") or "Independent non-commerce workspace outside the commerce application scope"} for p in candidates if p["classification"]=="EXCLUDED_UNRELATED"]
  selected=[p for p in candidates if p["classification"]!="EXCLUDED_UNRELATED"]
- excluded=[];redactions=[];file_rows=[];projects=[]
+ excluded=[];redactions=[];file_rows=[];projects=[];reusable_candidates=[]
+ # Salvage only selected commerce components from an excluded standalone BI project.
+ report_projects=[p for p in candidates if p["classification"]=="EXCLUDED_UNRELATED" and (p["root"]/"src/components/ProductCreateDialog.tsx").is_file() and (p["root"]/"src/components/CustomerCreateDialog.tsx").is_file()]
+ candidate_root=OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REPORT-ADVISOR-COMMERCE-CANDIDATES"
+ candidate_file_rows=[]
+ for source_project in report_projects:
+  candidate_paths=[
+   "src/components/ProductCreateDialog.tsx",
+   "src/components/CustomerCreateDialog.tsx",
+   "src/lib/supabase.ts",
+   "src/integrations/supabase/client.ts",
+   "src/integrations/supabase/previewAuthStorage.ts",
+   "src/integrations/supabase/types.ts",
+   "src/styles.css",
+   "src/legacy.css"
+  ]
+  for relative in candidate_paths:
+   original=source_project["root"]/relative
+   if not original.is_file():continue
+   data=original.read_bytes()
+   try:
+    source_text=data.decode("utf-8")
+    for pattern,label in SECRET:
+     def candidate_redact(match):
+      redactions.append({"project_path":str(candidate_root),"file_path":relative,"secret_class":label,"action":"value_redacted"})
+      return (match.group(1)+"<REDACTED>") if match.lastindex else "<REDACTED>"
+     source_text=pattern.sub(candidate_redact,source_text)
+    data=source_text.encode("utf-8")
+   except UnicodeDecodeError:pass
+   target=candidate_root/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+   candidate_file_rows.append({"file_path":relative,"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()})
+  schema_path=source_project["root"]/"db/report-advisor-schema.sql"
+  sql_fragments=[]
+  if schema_path.is_file():
+   schema=schema_path.read_text("utf-8",errors="ignore")
+   for function_name in ["current_company_id","normalize_import_key","import_upsert_product","import_upsert_customer"]:
+    pattern=re.compile(r"(?is)CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\."+re.escape(function_name)+r"\s*\(.*?\$\$;")
+    match=pattern.search(schema)
+    if match:sql_fragments.append("-- Source function public."+function_name+"; extracted from db/report-advisor-schema.sql\n"+match.group(0)+"\n")
+  if sql_fragments:
+   sql_target=candidate_root/"docs/reusable-commerce-functions.sql";sql_target.parent.mkdir(parents=True,exist_ok=True)
+   sql_target.write_text("\n".join(sql_fragments),encoding="utf-8")
+   candidate_file_rows.append({"file_path":"docs/reusable-commerce-functions.sql","size_bytes":sql_target.stat().st_size,"sha256":sha(sql_target)})
+  notes="""# Reusable commerce candidates from the excluded Report-Advisor application
+
+This bundle does not include the standalone BI / Report-Advisor application. Its parent project was excluded because its route metadata explicitly identifies it as a business-intelligence and report-advisor product.
+
+## Candidate 1 — ProductCreateDialog
+Original path: src/components/ProductCreateDialog.tsx.
+Static source evidence: validates SKU, name, unit and non-negative cost/selling/min-stock/reorder values; resolves the authenticated tenant using current_company_id; calls import_upsert_product; uses a bounded timeout; reads the product back under the same company and checks tenant identity before reporting success.
+Status: REVIEW_CANDIDATE. Not run against the target application or runtime-tested here.
+
+## Candidate 2 — CustomerCreateDialog
+Original path: src/components/CustomerCreateDialog.tsx.
+Static source evidence: validates name, non-negative credit limit and bounded payment terms; resolves the current company and performs a company-scoped customer insert.
+Known gap: the visible implementation has no persistence readback or explicit idempotency/duplicate guard. Treat as partial and harden before reuse.
+
+## Included dependencies and SQL references
+- Supabase client wrapper, preview auth storage, generated database types and the tenant resolver are included at their original relative paths.
+- docs/reusable-commerce-functions.sql contains only selected definitions: current_company_id, normalize_import_key, import_upsert_product and import_upsert_customer. It is a reference excerpt, NOT a migration and MUST NOT be applied directly.
+- These functions assume the source schema's companies, company_memberships, products, customers and auth.uid() model plus matching grants and RLS. Review against the target store schema before reuse.
+- Dialogs use Tailwind utilities and project theme classes; adapt presentation tokens intentionally rather than importing the BI application's whole design system.
+
+## Safety and acceptance
+Do not copy secrets from original environment files. Validate RLS/tenant isolation, duplicate handling, source compatibility, grants and readback behavior in a disposable test environment before merging.
+"""
+  note_path=candidate_root/"CANDIDATE_REUSE_NOTES.md";note_path.write_text(notes,encoding="utf-8")
+  candidate_file_rows.append({"file_path":"CANDIDATE_REUSE_NOTES.md","size_bytes":note_path.stat().st_size,"sha256":sha(note_path)})
+  reusable_candidates.extend([
+   {"candidate_id":"CAND-001","candidate_name":"Tenant-scoped product creation dialog","source_archive":source_project["archive"],"source_project":source_project["name"],"source_path":"src/components/ProductCreateDialog.tsx","included_path":str((candidate_root/"src/components/ProductCreateDialog.tsx").relative_to(OUT)),"status":"REVIEW_CANDIDATE","evidence":"Resolves tenant through current_company_id; calls import_upsert_product with bounded timeout; reads product back under the same company and checks tenant identity.","known_gaps":"Target schema/RPC grants/RLS compatibility not tested."},
+   {"candidate_id":"CAND-002","candidate_name":"Customer creation dialog","source_archive":source_project["archive"],"source_project":source_project["name"],"source_path":"src/components/CustomerCreateDialog.tsx","included_path":str((candidate_root/"src/components/CustomerCreateDialog.tsx").relative_to(OUT)),"status":"REVIEW_CANDIDATE_PARTIAL","evidence":"Validates customer name, non-negative credit limit and payment-term range; resolves company from current_company_id and inserts with company_id.","known_gaps":"No persistence readback or explicit duplicate/idempotency guard in the component."}
+  ])
+ if reusable_candidates:
+  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps"])
+  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv",candidate_file_rows,["file_path","size_bytes","sha256"])
  for p in selected:
   i=len(projects)+1;dest=OUT/"01_PROJECTS"/p["source_id"]/(f"PROJECT_{i:03d}_{slug(p['name'])}")
   rows=copy_clean(p["root"],dest,excluded,redactions)
