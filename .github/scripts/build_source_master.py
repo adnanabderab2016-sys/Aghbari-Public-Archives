@@ -257,16 +257,53 @@ def main():
  candidate_root=OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REPORT-ADVISOR-COMMERCE-CANDIDATES"
  candidate_file_rows=[]
  for source_project in report_projects:
-  candidate_paths=[
-   "src/components/ProductCreateDialog.tsx",
-   "src/components/CustomerCreateDialog.tsx",
-   "src/lib/supabase.ts",
-   "src/integrations/supabase/client.ts",
-   "src/integrations/supabase/previewAuthStorage.ts",
-   "src/integrations/supabase/types.ts",
-   "src/styles.css",
-   "src/legacy.css"
-  ]
+  candidate_paths={
+   "src/components/ProductCreateDialog.tsx","src/components/CustomerCreateDialog.tsx","src/components/ProductJourneyNav.tsx",
+   "src/lib/supabase.ts","src/lib/universalImportContract.ts","src/lib/inventory-intelligence.ts","src/lib/product-experience-contract.ts","src/lib/tenantContext.ts",
+   "src/lib/file-engine/import-classifier.ts",
+   "src/routes/api/canonical-import-execute.ts","src/server/canonical-import-execute.server.ts",
+   "src/views/CanonicalImportPage.tsx","src/views/ImportPage.tsx",
+   "src/lib/intelligence/inventoryData.ts","src/lib/intelligence/inventoryEngine.ts",
+   "drizzle/migrations/0001_self_service_company_onboarding.sql","drizzle/migrations/0003_import_create_job_with_source_file.sql",
+   "src/styles.css","src/legacy.css"
+  }
+  for integration_file in (source_project["root"]/"src/integrations/supabase").rglob("*"):
+   if integration_file.is_file():candidate_paths.add(integration_file.relative_to(source_project["root"]).as_posix())
+  for folder in ["src/lib/import","src/lib/import-pipeline"]:
+   folder_path=source_project["root"]/folder
+   if folder_path.exists():
+    for candidate_file in folder_path.rglob("*"):
+     if candidate_file.is_file():candidate_paths.add(candidate_file.relative_to(source_project["root"]).as_posix())
+  free_toolbox=source_project["root"]/"src/lib/free-toolbox"
+  if free_toolbox.exists():
+   for candidate_file in free_toolbox.glob("*.ts"):
+    if re.search(r"(inventory|reorder|supplier|product-family|customer-product|stockout|tenant-guard)",candidate_file.name,re.I):
+     candidate_paths.add(candidate_file.relative_to(source_project["root"]).as_posix())
+  product_intelligence=source_project["root"]/"src/lib/product-intelligence"
+  if product_intelligence.exists():
+   for candidate_file in product_intelligence.glob("*.ts"):
+    if re.search(r"(customer-product|demand|early-stock|product-family|product-identity|purchase-decision|substitution|supplier|liquidity|decision)",candidate_file.name,re.I):
+     candidate_paths.add(candidate_file.relative_to(source_project["root"]).as_posix())
+  # Close over local imports from selected candidate modules so related source helpers are available.
+  pending=list(candidate_paths);seen=set()
+  while pending:
+   relative=pending.pop()
+   if relative in seen:continue
+   seen.add(relative)
+   current=source_project["root"]/relative
+   if not current.is_file() or current.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:continue
+   body=current.read_text("utf-8",errors="ignore")
+   for specifier in re.findall(r"(?:from|import)\\s*[\\\"'](@/[^\\\"']+|\\.\\.?/[^\\\"']+)[\\\"']",body):
+    if specifier.startswith("@/"):base_path=source_project["root"]/"src"/specifier[2:]
+    else:base_path=current.parent/specifier
+    possibilities=[base_path,Path(str(base_path)+".ts"),Path(str(base_path)+".tsx"),Path(str(base_path)+".js"),Path(str(base_path)+".jsx"),Path(str(base_path)+".json"),base_path/"index.ts",base_path/"index.tsx",base_path/"index.js"]
+    for possible in possibilities:
+     if possible.is_file():
+      try:
+       local_relative=possible.relative_to(source_project["root"]).as_posix()
+       if local_relative not in seen and any(part in {"src","drizzle"} for part in Path(local_relative).parts):
+        candidate_paths.add(local_relative);pending.append(local_relative)
+      except ValueError:pass
   for relative in candidate_paths:
    original=source_project["root"]/relative
    if not original.is_file():continue
