@@ -393,7 +393,7 @@ def main():
  licenses=[]
  for p in projects:
   for f in (OUT/p["project_id"]).rglob("*"):
-   if f.is_file() and re.search(r"(?i)^(license|licence|notice|copyright|copying)(\.|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
+   if f.is_file() and re.search(r"(?i)(?:^|[_\-.])(license|licence|notice|copyright|copying)(?:[_\-.]|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
  csvout(OUT/"00_START_HERE/LICENSE_INDEX.csv",licenses,["project","file_path","sha256"])
  depmap={"commit":COMMIT,"projects":[],"note":"Dependency declarations only; installs and builds were not run."}
  for p in projects:
@@ -413,9 +413,15 @@ def main():
  for order,p in enumerate(projects,2):
   root=OUT/p["project_id"];package_id=slug(p["project_id"].replace("/","_")).upper();name=package_id+".zip";zp=PKG/name
   zip_tree(zp,[root,OUT/p["file_index"]],OUT)
-  manifest=[{"package_id":package_id,"project":p["project_id"],"file_path":x["file_path"],"sha256":x["sha256"],"size_bytes":x["size_bytes"],"dependencies":"see package.json / dependency map"} for x in file_rows if x["project_id"]==p["project_id"]]
-  csvout(PKG/"PACKAGE_MANIFESTS"/(package_id+".csv"),manifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
-  package_rows.append({"package_id":package_id,"package_file":name,"purpose":"Independent project or source-residual bundle with all retained files and its file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":"false"})
+  manifest=[]
+  bundle_files=[q for q in root.rglob("*") if q.is_file()]+[OUT/p["file_index"]]
+  for q in sorted(bundle_files):
+   archive_path=q.relative_to(OUT).as_posix()
+   source_path=q.relative_to(root).as_posix() if root in q.parents else ""
+   manifest.append({"package_id":package_id,"project":p["project_id"],"file_path":archive_path,"source_path":source_path,"sha256":sha(q),"size_bytes":q.stat().st_size,"dependencies":"see package.json / dependency map"})
+  manifest_file="PACKAGE_MANIFESTS/"+package_id+".csv"
+  csvout(PKG/manifest_file,manifest,["package_id","project","file_path","source_path","sha256","size_bytes","dependencies"])
+  package_rows.append({"package_id":package_id,"package_file":name,"manifest_file":manifest_file,"purpose":"Independent project or source-residual bundle with all retained files and its project file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":"false"})
  # Compact central index; detailed SHA-256 inventories remain per-project.
  summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions)}
  source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
@@ -450,14 +456,14 @@ def main():
 """
  (OUT/"00_START_HERE/LOVABLE_START_HERE.md").write_text(guide,encoding="utf-8")
  # Reference-kit CSV is generated before zipping; its own size/hash are in the external central manifest.
- refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"false"}
- csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",[refrow]+package_rows,["package_id","package_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
+ refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"false"}
+ csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",[refrow]+package_rows,["package_id","package_file","manifest_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  ref=PKG/"AGHBARI-REFERENCE-KIT.zip"
  refpaths=[OUT/"00_START_HERE/LOVABLE_START_HERE.md",OUT/"00_START_HERE/SOURCE_INDEX.json",OUT/"00_START_HERE/FEATURE_CATALOG.csv",OUT/"00_START_HERE/FILE_VARIANTS.csv",OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",depfile,OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv"]
  zip_tree(ref,refpaths,OUT)
  refmanifest=[{"package_id":"REFERENCE-KIT","project":"all","file_path":p.relative_to(OUT).as_posix(),"sha256":sha(p),"size_bytes":p.stat().st_size,"dependencies":"none"} for p in refpaths]
  csvout(PKG/"PACKAGE_MANIFESTS/REFERENCE-KIT.csv",refmanifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
- package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":"false"})
+ package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":"false"})
  csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",package_rows,["package_id","package_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  # Complete hash ledger is in the master folder, excluding only the ledger itself.
  sums=OUT/"00_START_HERE/SHA256SUMS.txt"
@@ -470,8 +476,63 @@ def main():
  full=ROOT/"AGHBARI-COMMERCE-COMPLETE-SOURCE-MASTER.zip"
  if full.exists():full.unlink()
  zip_tree(full,[OUT],ROOT)
- result={**summary,"archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),"archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),"reference_kit_bytes":ref.stat().st_size,"complete_zip_bytes":full.stat().st_size,"complete_zip_sha256":sha(full),"library_folder_bytes":sum(x.stat().st_size for x in OUT.rglob("*") if x.is_file()),"index_validation_errors":errors[:20],"lovable_free_limit_verified":False,"lovable_access_verified":False}
+ # Round-trip compare the complete ZIP member set and each decompressed file hash with the source folder.
+ folder_zip_errors=[]
+ expected_members={q.relative_to(ROOT).as_posix() for q in OUT.rglob("*") if q.is_file()}
+ with zipfile.ZipFile(full) as full_zip:
+  if full_zip.testzip():folder_zip_errors.append("complete ZIP CRC failure")
+  actual_members=set(full_zip.namelist())
+  for missing in sorted(expected_members-actual_members)[:100]:folder_zip_errors.append("missing:"+missing)
+  for extra in sorted(actual_members-expected_members)[:100]:folder_zip_errors.append("unexpected:"+extra)
+  for member in sorted(expected_members & actual_members):
+   try:
+    source_hash=sha(ROOT/member)
+    archived_hash=hashlib.sha256(full_zip.read(member)).hexdigest()
+    if source_hash!=archived_hash:folder_zip_errors.append("hash_mismatch:"+member)
+   except Exception as exc:folder_zip_errors.append("read_error:"+member+":"+str(exc)[:120])
+ # Verify every distribution ZIP against the exact files named in its SHA-256 manifest.
+ package_validation_errors=[]
+ for package in package_rows:
+  package_path=PKG/package["package_file"]
+  manifest_path=PKG/package["manifest_file"]
+  if not package_path.exists() or not manifest_path.exists():
+   package_validation_errors.append("missing_package_or_manifest:"+package["package_id"]);continue
+  try:
+   with zipfile.ZipFile(package_path) as package_zip, manifest_path.open("r",encoding="utf-8-sig",newline="") as mf:
+    corrupt=package_zip.testzip()
+    if corrupt:package_validation_errors.append("zip_crc:"+package["package_id"]+":"+corrupt)
+    for row in csv.DictReader(mf):
+     member=row["file_path"]
+     try:
+      contents=package_zip.read(member)
+      if hashlib.sha256(contents).hexdigest()!=row["sha256"]:package_validation_errors.append("package_hash:"+package["package_id"]+":"+member)
+      if len(contents)!=int(row["size_bytes"]):package_validation_errors.append("package_size:"+package["package_id"]+":"+member)
+     except Exception as exc:package_validation_errors.append("package_member:"+package["package_id"]+":"+member+":"+str(exc)[:120])
+  except Exception as exc:package_validation_errors.append("package_open:"+package["package_id"]+":"+str(exc)[:160])
+ # Re-read the four original archives after the build; no source object may have changed.
+ source_unchanged_errors=[]
+ for archive in ARCHIVES:
+  original=ROOT/archive["name"]
+  if not original.exists():source_unchanged_errors.append("missing:"+archive["name"]);continue
+  if original.stat().st_size!=archive["size"] or blob(original.read_bytes())!=archive["blob"]:
+   source_unchanged_errors.append("changed:"+archive["name"])
+ nested_failures=[x for x in reports if x["status"]=="NESTED_EXTRACTION_FAILED"]
+ result={**summary,
+  "archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),
+  "archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),
+  "nested_archive_failures":len(nested_failures),
+  "nested_archive_failure_paths":[x["archive"] for x in nested_failures],
+  "reference_kit_bytes":ref.stat().st_size,
+  "complete_zip_bytes":full.stat().st_size,
+  "complete_zip_sha256":sha(full),
+  "library_folder_bytes":sum(x.stat().st_size for x in OUT.rglob("*") if x.is_file()),
+  "index_validation_errors":errors[:20],
+  "full_zip_roundtrip_errors":folder_zip_errors[:100],
+  "package_validation_errors":package_validation_errors[:100],
+  "source_unchanged_errors":source_unchanged_errors,
+  "lovable_free_limit_verified":False,
+  "lovable_access_verified":False}
  (PKG/"BUILD_RESULT.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
- if result["archives_failed"] or errors:sys.exit(2)
+ if result["archives_failed"] or errors or folder_zip_errors or package_validation_errors or source_unchanged_errors:sys.exit(2)
  print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
