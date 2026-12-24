@@ -18,7 +18,8 @@
 ## الملفات
 - SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
 - FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
-- FILE_VARIANTS.csv: اختلافات الملفات؛ التشابه ليس دليلاً على التكافؤ الوظيفي.
+- FILE_VARIANTS.csv: ملفات ذات أسماء تجارية متقاربة ومحتوى مختلف؛ تحتاج مراجعة وظيفية.
+- IDENTICAL_FILE_GROUPS.csv: مجموعات المحتوى المتطابق ببصمة SHA-256 مع إبقاء النسخ المستقلة.
 - PROJECT_FILE_INDEXES/: بصمات SHA-256 التفصيلية لكل مشروع.
 - 02_CROSS_PROJECT_FEATURE_MAP/: خريطة الاعتماديات والفهرس العابر للمشاريع.
 - ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_*.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: نتائج الاستخراج والاستبعاد والأمن والتراخيص.
