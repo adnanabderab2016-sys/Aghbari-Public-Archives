@@ -270,28 +270,122 @@ def main():
  for p in projects:
   rs=[x for x in file_rows if x["project_id"]==p["project_id"]];fn=slug(p["project_id"].replace("/","_"))+".csv"
   csvout(OUT/"00_START_HERE/PROJECT_FILE_INDEXES"/fn,rs,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"]);p["file_index"]="00_START_HERE/PROJECT_FILE_INDEXES/"+fn
+ # Build a concise module-level catalog, not one record for every helper/declaration.
+ business_terms=["cart","checkout","order","inventory","warehouse","supplier","purchase","invoice","payment","shipping","delivery","wholesale","catalog","product","customer","stock","price","pricing","promotion","branch","reservation","receipt","credit memo","ledger","accounting","storefront","onyx","mutakamel","quote","tenant","permission","rls","outbox","reorder","transfer"]
+ generic_basenames={"index.ts","index.tsx","index.js","index.jsx","app.tsx","app.ts","main.ts","main.tsx","types.ts","types.tsx","utils.ts","utils.tsx"}
+ def module_bucket(rel,suffix,txt):
+  parts=list(Path(rel).parts);name=parts[-1];low="/".join(parts).lower()
+  if suffix==".sql":
+   hay=(name+" "+txt[:8000]).lower()
+   domains=["inventory","stock","warehouse","supplier","purchase","invoice","payment","customer","product","pricing","price","promotion","order","checkout","cart","return","shipping","delivery","accounting","ledger","tenant","permission","auth","import","export","outbox","onyx","mutakamel"]
+   domain=next((d for d in domains if d in hay),"general")
+   return "DATABASE/"+domain
+  if any(x in low for x in ["/tests/","/test/","/__tests__/"]) or re.search(r"\.(test|spec)\.[^.]+$",name,re.I):
+   return "TESTS/"+str(Path(rel).parent)
+  anchors=["components","routes","pages","services","hooks","context","providers","api","server","functions","lib","queries","store","admin"]
+  for anchor in anchors:
+   if anchor in parts:
+    ix=parts.index(anchor);base=parts[:ix+1];subs=parts[ix+1:-1]
+    if subs:
+     base.append(subs[0])
+     if len(subs)>1 and subs[0].lower() in {"admin","store","customer","catalog","orders","inventory","finance","shared","ui","commerce"}:base.append(subs[1])
+    else:
+     base.append(Path(name).stem)
+    return "/".join(base)
+  return str(Path(rel).parent)
+ groups={}
+ code_ext={".ts",".tsx",".js",".jsx",".mjs",".cjs",".sql"}
+ for project in projects:
+  root=OUT/project["project_id"]
+  for file in root.rglob("*"):
+   if not file.is_file() or file.name=="SOURCE_PROVENANCE.md" or file.suffix.lower() not in code_ext:continue
+   try:txt=file.read_text("utf-8",errors="ignore")
+   except Exception:continue
+   found_symbols=symbols(file,txt)
+   if not found_symbols:continue
+   relative=file.relative_to(root);hay=(relative.as_posix()+" "+txt[:50000]).lower()
+   matched=[term for term in business_terms if term in hay]
+   if not matched:continue
+   bucket=module_bucket(relative,file.suffix.lower(),txt)
+   key=(project["project_id"],bucket)
+   groups.setdefault(key,[]).append({"relative":relative.as_posix(),"full":file.relative_to(OUT).as_posix(),"symbols":found_symbols,"matched":matched,"text":txt})
  features=[]
- for p in projects:
-  for f in (OUT/p["project_id"]).rglob("*"):
-   if not f.is_file() or f.name=="SOURCE_PROVENANCE.md" or f.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs",".sql"}:continue
-   txt=f.read_text("utf-8",errors="ignore");syms=symbols(f,txt)
-   if not syms:continue
-   rel=f.relative_to(OUT).as_posix();actual=[x for x in syms if x[3]]
-   features.append({"feature_id":f"F{len(features)+1:05d}","catalog_level":"MODULE" if len(syms)>1 else "REUSABLE_UTILITY","feature_name":f.stem.replace("-"," ").replace("_"," ").title(),"description":"Symbols with in-file implementation evidence; retrieval aid, not a runtime or completeness assertion.","feature_type":"SQL" if f.suffix.lower()==".sql" else ("PAGE_OR_COMPONENT" if any(x in rel.lower() for x in ["/pages/","/routes/","page.","component","screen"]) else "MODULE"),"source_archive":p["source_archive"],"project":p["project_id"],"file_path":rel,"symbol_name":";".join(x[0] for x in syms[:12]),"evidence_location":";".join(str(x[1]) for x in syms[:12]),"implementation_evidence":syms[0][2],"implementation_status":"VERIFIED_PARTIAL" if actual else "DECLARATION_ONLY","verification_status":"CODE_BODY_INSPECTED" if actual else "DECLARATION_ONLY","dependencies":"See package manifest and dependency map","related_features":"","notes":f"{len(syms)} symbols grouped at file/module level; no runtime test inferred."})
- csvout(OUT/"00_START_HERE/FEATURE_CATALOG.csv",features,["feature_id","catalog_level","feature_name","description","feature_type","source_archive","project","file_path","symbol_name","evidence_location","implementation_evidence","implementation_status","verification_status","dependencies","related_features","notes"])
- byhash=defaultdict(list);bypath=defaultdict(list)
- for r in file_rows:byhash[r["sha256"]].append(r);bypath[r["file_path"]].append(r)
- dup=[v for v in byhash.values() if len(v)>1];variants=[]
- for path,items in bypath.items():
+ for (project_id,bucket),items in sorted(groups.items()):
+  symbol_names=[];locations=[];evidence="";actual=False;matched=set()
+  for item in items:
+   matched.update(item["matched"])
+   for sym in item["symbols"]:
+    if sym[0] not in symbol_names:symbol_names.append(sym[0])
+    locations.append(item["relative"]+":"+str(sym[1]))
+    if sym[3] and not actual:
+     evidence=item["relative"]+":"+sym[2];actual=True
+  if not evidence and items:evidence=items[0]["relative"]+":"+items[0]["symbols"][0][2]
+  paths=[item["full"] for item in items]
+  leaf=bucket.split("/")[-1].replace("-"," ").replace("_"," ").title()
+  is_database=bucket.startswith("DATABASE/")
+  is_test=bucket.startswith("TESTS/")
+  is_page=any(x in bucket.lower() for x in ["/components/","/routes/","/pages/"])
+  project=next(p for p in projects if p["project_id"]==project_id)
+  features.append({
+   "feature_id":f"F{len(features)+1:04d}",
+   "catalog_level":"BUSINESS_FEATURE" if (is_database or matched.intersection({"cart","checkout","order","inventory","warehouse","supplier","purchase","invoice","payment","shipping","delivery","wholesale","catalog","product","customer","stock","pricing","promotion","accounting","ledger","storefront","onyx","mutakamel"})) else "MODULE",
+   "feature_name":leaf+(" database operations" if is_database else " test module" if is_test else " module"),
+   "description":f"Grouped source module containing {len(items)} code files. The exact paths and representative symbols are listed below.",
+   "feature_type":"TEST" if is_test else "SQL" if is_database else "PAGE_OR_COMPONENT" if is_page else "MODULE",
+   "source_archive":project["source_archive"],
+   "project":project_id,
+   "file_path":paths[0],
+   "symbol_name":";".join(symbol_names[:30]),
+   "evidence_location":";".join(locations[:30]),
+   "implementation_evidence":evidence[:450],
+   "implementation_status":"VERIFIED_PARTIAL" if actual else "DECLARATION_ONLY",
+   "verification_status":"STATIC_CODE_EVIDENCE_ONLY" if actual else "DECLARATION_ONLY",
+   "dependencies":"See this project's package.json and DEPENDENCY_MAP.json",
+   "related_features":"",
+   "related_files":";".join(paths[:80]),
+   "file_count":len(items),
+   "symbol_count":len(symbol_names),
+   "notes":"Module-level aggregation; static source evidence only. This does not prove runtime success or full business acceptance."
+  })
+ catalog_fields=["feature_id","catalog_level","feature_name","description","feature_type","source_archive","project","file_path","symbol_name","evidence_location","implementation_evidence","implementation_status","verification_status","dependencies","related_features","related_files","file_count","symbol_count","notes"]
+ csvout(OUT/"00_START_HERE/FEATURE_CATALOG.csv",features,catalog_fields)
+ # Exact duplicates are indexed separately; every project's copy is retained.
+ byhash=defaultdict(list)
+ for row in file_rows:byhash[row["sha256"]].append(row)
+ dup=[items for items in byhash.values() if len(items)>1]
+ identical_rows=[]
+ for items in dup:
+  project_ids=sorted({x["project_id"] for x in items})
+  if len(project_ids)<2:continue
+  identical_rows.append({"sha256":items[0]["sha256"],"copies":len(items),"projects":";".join(project_ids),"source_archives":";".join(sorted({x["source_archive"] for x in items})),"file_paths":";".join(x["project_id"]+"/"+x["file_path"] for x in items[:80]),"more_paths_omitted":max(0,len(items)-80),"retained_in_each_project":"yes"})
+ csvout(OUT/"00_START_HERE/IDENTICAL_FILE_GROUPS.csv",identical_rows,["sha256","copies","projects","source_archives","file_paths","more_paths_omitted","retained_in_each_project"])
+ # Potential cross-project variants are discovered by meaningful filename plus content comparison.
+ byname=defaultdict(list)
+ for row in file_rows:
+  basename=Path(row["file_path"]).name.lower()
+  if basename in generic_basenames or Path(basename).suffix.lower() not in code_ext:continue
+  if not any(term in basename for term in business_terms):continue
+  byname[basename].append(row)
+ variants=[]
+ for basename,items in byname.items():
   if len(items)<2 or len({x["sha256"] for x in items})<2:continue
+  if len(items)>14:items=items[:14]
   bodies=[]
-  for x in items:
-   q=OUT/x["project_id"]/x["file_path"]
-   try:bodies.append(q.read_text("utf-8",errors="ignore")[:40000])
-   except Exception:bodies.append("")
-  ratio=SequenceMatcher(None,bodies[0],bodies[1]).ratio() if len(bodies)>1 and bodies[0] and bodies[1] else 0
-  variants.append({"file_or_feature":path,"variant_paths":";".join(x["project_id"]+"/"+x["file_path"] for x in items),"source_archives":";".join(sorted({x["source_archive"] for x in items})),"functional_differences":"Different hashes; similarity is only a review signal, not proof of semantic equivalence.","evidence":";".join(x["sha256"] for x in items),"primary_version":"","selection_reason":"No version chosen without reliable Git history or functional review.","unique_additions_preserved":"All variants retained","duplicate_required_by_project":"yes","similarity_candidate":round(ratio,3)})
- csvout(OUT/"00_START_HERE/FILE_VARIANTS.csv",variants,["file_or_feature","variant_paths","source_archives","functional_differences","evidence","primary_version","selection_reason","unique_additions_preserved","duplicate_required_by_project","similarity_candidate"])
+  for row in items:
+   path=OUT/row["project_id"]/row["file_path"]
+   try:
+    body=path.read_text("utf-8",errors="ignore")[:30000]
+    body=re.sub(r"\s+"," ",re.sub(r"/\*[\s\S]*?\*/|//[^\n]*"," ",body))
+   except Exception:body=""
+   bodies.append(body)
+  ratios=[]
+  for i in range(len(bodies)):
+   for j in range(i+1,len(bodies)):
+    if bodies[i] and bodies[j]:ratios.append(SequenceMatcher(None,bodies[i],bodies[j]).ratio())
+  best=max(ratios,default=0.0)
+  variants.append({"file_or_feature":basename,"variant_paths":";".join(x["project_id"]+"/"+x["file_path"] for x in items),"source_archives":";".join(sorted({x["source_archive"] for x in items})),"functional_differences":"Same business-relevant basename but different content hashes; automated similarity is only a review lead, not proof of semantic equivalence.","evidence":";".join(x["sha256"] for x in items),"primary_version":"","selection_reason":"No winner chosen; insufficient version history and functional validation for safe selection.","unique_additions_preserved":"All variants retained in original project paths.","duplicate_required_by_project":"yes","similarity_candidate":round(best,3),"review_status":"MANUAL_FUNCTIONAL_REVIEW_REQUIRED"})
+ variant_fields=["file_or_feature","variant_paths","source_archives","functional_differences","evidence","primary_version","selection_reason","unique_additions_preserved","duplicate_required_by_project","similarity_candidate","review_status"]
+ csvout(OUT/"00_START_HERE/FILE_VARIANTS.csv",variants,variant_fields)
  csvout(OUT/"00_START_HERE/ALL_PROJECT_FILES.csv",file_rows,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"])
  csvout(OUT/"00_START_HERE/EXCLUDED_FILES.csv",excluded,["project_path","file_path","reason"])
  csvout(OUT/"00_START_HERE/EXCLUDED_PROJECTS.csv",excluded_projects,["source_archive","project","path","reason"])
@@ -315,7 +409,7 @@ def main():
     else:deps[fn]={"path":str(q.relative_to(OUT))}
   depmap["projects"].append({"project_id":p["project_id"],"source_archive":p["source_archive"],"dependencies":deps,"entry_points":p["entry_points"]})
  depfile=OUT/"02_CROSS_PROJECT_FEATURE_MAP/DEPENDENCY_MAP.json";depfile.write_text(json.dumps(depmap,ensure_ascii=False,indent=2))
- csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv",features,["feature_id","feature_name","source_archive","project","file_path","symbol_name","implementation_status"])
+ csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv",features,["feature_id","feature_name","source_archive","project","file_path","symbol_name","implementation_status","related_files","file_count","symbol_count"])
  package_rows=[]
  for order,p in enumerate(projects,2):
   root=OUT/p["project_id"];name=slug(root.name).upper()+".zip";zp=PKG/name
