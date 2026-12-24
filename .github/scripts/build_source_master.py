@@ -47,13 +47,20 @@ def zip_extract(zp,dest):
   bad=z.testzip()
   if bad:raise RuntimeError("ZIP CRC failure: "+bad)
 def rar_extract(src,dest):
- dest.mkdir(parents=True,exist_ok=True)
- if shutil.which("unar"):cmd=["unar","-q","-o",str(dest),str(src)]
- elif shutil.which("7z"):cmd=["7z","x","-y","-o"+str(dest),str(src)]
- elif shutil.which("bsdtar"):cmd=["bsdtar","-xf",str(src),"-C",str(dest)]
- else:raise RuntimeError("No RAR extractor available")
- cp=subprocess.run(cmd,capture_output=True,text=True)
- if cp.returncode:raise RuntimeError((cp.stderr or cp.stdout)[-1600:])
+ attempts=[]
+ commands=[]
+ if shutil.which("7zz"):commands.append(["7zz","x","-y","-o"+str(dest),str(src)])
+ if shutil.which("7z"):commands.append(["7z","x","-y","-o"+str(dest),str(src)])
+ if shutil.which("unar"):commands.append(["unar","-q","-o",str(dest),str(src)])
+ if shutil.which("bsdtar"):commands.append(["bsdtar","-xf",str(src),"-C",str(dest)])
+ for cmd in commands:
+  if dest.exists():shutil.rmtree(dest)
+  dest.mkdir(parents=True,exist_ok=True)
+  cp=subprocess.run(cmd,capture_output=True,text=True)
+  extracted=any(x.is_file() for x in dest.rglob("*"))
+  if cp.returncode==0 and extracted:return
+  attempts.append(cmd[0]+": "+(cp.stderr or cp.stdout or "non-zero exit")[-700:])
+ raise RuntimeError("All RAR extraction engines failed: "+" | ".join(attempts))
 def nested_extract(root,reports):
  queue=[(root,0)];seen=set()
  while queue:
@@ -172,8 +179,8 @@ def main():
  (OUT/"00_START_HERE/PROJECT_FILE_INDEXES").mkdir(parents=True);(OUT/"01_PROJECTS").mkdir();(OUT/"02_CROSS_PROJECT_FEATURE_MAP").mkdir()
  (PKG/"PACKAGE_MANIFESTS").mkdir(parents=True)
  reports=[];archive_meta=[];candidates=[]
- with tempfile.TemporaryDirectory(prefix="aghbari-src-") as td:
-  temp=Path(td)
+ if True:
+  temp=Path(tempfile.mkdtemp(prefix="aghbari-src-"))
   for n,a in enumerate(ARCHIVES,1):
    f=ROOT/a["name"]
    if not f.exists():
@@ -202,6 +209,7 @@ def main():
   pid=dest.relative_to(OUT).as_posix()
   for r in rows:r["project_id"]=pid;r["source_archive"]=p["archive"]
   file_rows.extend(rows);projects.append({"project_id":pid,"source_id":p["source_id"],"source_archive":p["archive"],"project_name":p["name"],"original_path":p["original_path"],"classification":p["classification"],"commerce_signals":p["signals"],"technologies":t,"entry_points":e,"files":len(rows),"root":dest})
+ shutil.rmtree(temp,ignore_errors=True)
  for p in projects:
   rs=[x for x in file_rows if x["project_id"]==p["project_id"]];fn=slug(p["project_id"].replace("/","_"))+".csv"
   csvout(OUT/"00_START_HERE/PROJECT_FILE_INDEXES"/fn,rs,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"]);p["file_index"]="00_START_HERE/PROJECT_FILE_INDEXES/"+fn

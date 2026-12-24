@@ -29,7 +29,10 @@ jobs:
       - name: Install RAR extraction utility
         run: |
           sudo apt-get update
-          sudo apt-get install -y unar
+          for package in unar p7zip-full unrar-free libarchive-tools; do
+            sudo apt-get install -y "$package" || true
+          done
+          command -v unar || command -v 7z || command -v bsdtar
       - name: Build and verify source library
         run: python3 .github/scripts/build_source_master.py
       - name: Upload generated outputs for recovery
