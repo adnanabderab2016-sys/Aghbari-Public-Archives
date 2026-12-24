@@ -73,9 +73,9 @@ def nested_extract(root,reports):
    seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
    try:
     with p.open("rb") as stream:magic=stream.read(8)
-    if magic.startswith((b"PK\\x03\\x04",b"PK\\x05\\x06",b"PK\\x07\\x08")):
+    if magic.startswith((b"PK\x03\x04",b"PK\x05\x06",b"PK\x07\x08")):
      zip_extract(p,dest)
-    elif magic.startswith(b"Rar!\\x1a\\x07") or magic.startswith(b"7z\\xbc\\xaf\\x27\\x1c"):
+    elif magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):
      rar_extract(p,dest)
     else:
      # Extension is not proof of format: try content-aware extractors before treating it as opaque.
@@ -161,8 +161,8 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
      lower_rel=rel.lower()
      lockfile=p.name.lower() in {"package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock"}
      source_implementation=(p.suffix.lower() in {".sql",".ts",".tsx",".js",".jsx",".mjs",".cjs",".py"} or "/migrations/" in lower_rel or "/tests/" in lower_rel or "/test/" in lower_rel)
-     email_pattern=r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}"
-     phone_pattern=r"(?<!\\w)(?:\\+?967|00967)[\\s()\\-]*(?:[0-9][\\s()\\-]*){8,10}(?!\\w)|(?<!\\w)7[0-9](?:[\\s\\-]?[0-9]){7}(?!\\w)"
+     email_pattern=r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"
+     phone_pattern=r"(?<!\w)(?:\+?967|00967)[\s()\ -]*(?:[0-9][\s()\ -]*){8,10}(?!\w)|(?<!\w)7[0-9](?:[\s\-]?[0-9]){7}(?!\w)"
      if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(email_pattern,txt))>=3:
       excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_data_export_multiple_emails"});continue
      if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(phone_pattern,txt))>=5:
@@ -177,7 +177,7 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
        redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":"phone-number","action":"pseudonymized"})
        digest=hashlib.sha256(m.group(0).encode()).hexdigest()[:7]
        local="70"+str(int(digest,16)%10000000).zfill(7)
-       digits=re.sub(r"\\D","",m.group(0))
+       digits=re.sub(r"\D","",m.group(0))
        return "+967"+local if digits.startswith("967") or digits.startswith("00967") or m.group(0).strip().startswith("+") else local
       txt=re.sub(phone_pattern,redact_phone,txt)
      for pat,label in SECRET:
