@@ -15,7 +15,7 @@ SKIP_DIR={".git","node_modules",".next",".nuxt",".turbo",".cache","coverage","di
 SKIP_EXT={".log",".tmp",".swp",".bak",".old",".cache",".pyc"}
 TEXT_EXT={".ts",".tsx",".js",".jsx",".mjs",".cjs",".json",".md",".mdx",".sql",".prisma",".graphql",".gql",".toml",".yaml",".yml",".xml",".html",".css",".scss",".sass",".less",".txt",".sh",".py",".csv"}
 TERMS=["aghbari","commerce","ecommerce","e-commerce","store","shop","catalog","product","cart","checkout","order","invoice","payment","customer","supplier","inventory","stock","warehouse","purchase","shipping","delivery","return","price","wholesale","mutakamel","onyx","whatsapp","branch","reservation","procurement"]
-CORE=["cart","checkout","order","inventory","warehouse","supplier","payment","invoice","purchase","shipping","delivery","return","wholesale","commerce","ecommerce","mutakamel","onyx"]
+CORE=["cart","checkout","order","inventory","warehouse","supplier","payment","invoice","purchase","shipping","delivery","wholesale","commerce","ecommerce","mutakamel","onyx","storefront","stock transfer","purchase order","sales order"]
 SECRET=[
  (re.compile(r'(?i)(SUPABASE_SERVICE_ROLE_KEY\s*[:=]\s*["\x27]?)[A-Za-z0-9._-]{20,}'),"supabase-service-role"),
  (re.compile(r'(?i)((?:api[_-]?key|access[_-]?token|secret|password|passwd|client[_-]?secret)\s*[:=]\s*["\x27]?)[A-Za-z0-9/+_.=-]{16,}'),"credential-assignment"),
@@ -84,12 +84,11 @@ def project_roots(ex):
   return not any(part in SKIP_DIR for part in rel.parts)
  for p in ex.rglob("package.json"):
   if safe_relative(p):cand.add(p.parent)
- if not cand:
-  for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
-   for p in ex.rglob(marker):
-    if not safe_relative(p):continue
-    if marker in {"supabase/config.toml","prisma/schema.prisma"}:cand.add(p.parent.parent)
-    else:cand.add(p.parent)
+ for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
+  for p in ex.rglob(marker):
+   if not safe_relative(p):continue
+   if marker in {"supabase/config.toml","prisma/schema.prisma"}:cand.add(p.parent.parent)
+   else:cand.add(p.parent)
  if not cand and any(p.suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for p in ex.rglob("*") if p.is_file() and safe_relative(p)):cand.add(ex)
  ordered=sorted(cand,key=lambda p:(len(p.relative_to(ex).parts),str(p)));keep=[]
  for c in ordered:
@@ -123,7 +122,7 @@ def skip_reason(rel,name):
  if any(x in Path(rel).parts[:-1] for x in SKIP_DIR):return "dependency_or_build_cache"
  low=name.lower()
  if low==".env" or (low.startswith(".env.") and low not in {".env.example",".env.sample",".env.template"}):return "environment_file_excluded"
- if low.endswith((".pem",".key",".p12",".pfx",".keystore")):return "private_key_material"
+ if low.endswith((".pem",".key",".p12",".pfx",".keystore",".p8")) or low in {"id_rsa","id_ed25519","id_ecdsa","id_dsa"}:return "private_key_material"
  if Path(name).suffix.lower() in SKIP_EXT:return "temporary_or_log"
  if low in {"thumbs.db",".ds_store"}:return "os_metadata"
  return ""
@@ -237,7 +236,7 @@ def main():
       ("repo-resume-workspace" in name.lower()) or
       (("report-advisor" in descriptor or "business intelligence application" in descriptor) and not core)
      )
-     if clearly_unrelated and not core:
+     if clearly_unrelated:
       cls="EXCLUDED_UNRELATED"
      elif core or any(x in name.lower() for x in ["aghbari","storefront","nasr1","nasr2","nasr5","nasr6","nsadnan20","frombegning"]):
       cls="COMMERCE_RELEVANT"
@@ -441,7 +440,8 @@ def main():
 ## الملفات
 - SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
 - FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
-- FILE_VARIANTS.csv: اختلافات الملفات؛ التشابه ليس دليلاً على التكافؤ الوظيفي.
+- FILE_VARIANTS.csv: ملفات ذات أسماء تجارية متقاربة ومحتوى مختلف؛ تحتاج مراجعة وظيفية.
+- IDENTICAL_FILE_GROUPS.csv: مجموعات المحتوى المتطابق ببصمة SHA-256 مع إبقاء النسخ المستقلة.
 - PROJECT_FILE_INDEXES/: بصمات SHA-256 التفصيلية لكل مشروع.
 - 02_CROSS_PROJECT_FEATURE_MAP/: خريطة الاعتماديات والفهرس العابر للمشاريع.
 - ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_*.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: نتائج الاستخراج والاستبعاد والأمن والتراخيص.
