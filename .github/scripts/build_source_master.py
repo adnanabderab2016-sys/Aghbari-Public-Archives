@@ -127,9 +127,14 @@ def skip_reason(rel,name):
  if Path(name).suffix.lower() in SKIP_EXT:return "temporary_or_log"
  if low in {"thumbs.db",".ds_store"}:return "os_metadata"
  return ""
-def copy_clean(src,dst,excluded,redactions):
+def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
  rows=[]
+ blocked_roots=[Path(x).resolve() for x in (blocked_roots or [])]
  for base,dirs,files in os.walk(src):
+  current=Path(base).resolve()
+  if any(root==current or root in current.parents for root in blocked_roots):
+   dirs[:]=[]
+   continue
   rb=Path(base).relative_to(src);dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
   for name in files:
    p=Path(base)/name;rel=(rb/name).as_posix();reason=skip_reason(rel,name)
