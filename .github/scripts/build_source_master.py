@@ -165,19 +165,28 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
  return rows
 def symbols(p,txt):
  lines=txt.splitlines();out=[]
+ def executable_body(start):
+  excerpt="\n".join(lines[start:min(start+35,len(lines))])
+  excerpt=re.sub(r"/\*[\s\S]*?\*/"," ",excerpt)
+  excerpt=re.sub(r"//[^\n]*"," ",excerpt)
+  excerpt=re.sub(r"=>\s*\{\s*\}"," ",excerpt)
+  return bool(re.search(r"\b(return|throw|await|if|else|for|while|switch|try|catch|const|let|var|new|constructor|insert|update|select|delete|rpc|commit|rollback)\b|=>|fetch\s*\(|\.(insert|update|select|delete|rpc)\s*\(|<[A-Z][\w.]*(?:\s|>)",excerpt))
  if p.suffix.lower() in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:
-  pats=[re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([\w$]+)"),re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>"),re.compile(r"^\s*(?:export\s+)?class\s+([\w$]+)")]
+  pats=[
+   re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([\w$]+)"),
+   re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>"),
+   re.compile(r"^\s*(?:export\s+)?class\s+([\w$]+)")]
   for i,line in enumerate(lines):
    for pat in pats:
     m=pat.search(line)
     if m:
-     ex=" ".join(lines[i:min(i+5,len(lines))]).strip()
-     real=bool(re.search(r"=>|return\b|await\b|throw\b|\.insert\b|\.update\b|\.select\b|fetch\(|useState|<\w",ex)) or (i+1<len(lines) and bool(lines[i+1].strip()))
-     out.append((m.group(1),i+1,ex[:220],real));break
+     ex=" ".join(lines[i:min(i+6,len(lines))]).strip()
+     out.append((m.group(1),i+1,ex[:240],executable_body(i)))
+     break
  elif p.suffix.lower()==".sql":
   for i,line in enumerate(lines):
    m=re.search(r"(?i)\bCREATE\s+(?:OR\s+REPLACE\s+)?(FUNCTION|TRIGGER|TABLE|POLICY|INDEX|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_\".]+)",line)
-   if m:out.append((m.group(2),i+1," ".join(lines[i:min(i+5,len(lines))])[:220],True))
+   if m:out.append((m.group(2),i+1," ".join(lines[i:min(i+5,len(lines))])[:240],True))
  return out
 def zip_tree(zp,paths,base):
  with zipfile.ZipFile(zp,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
