@@ -50,7 +50,7 @@ describe("auth role refresh on session token refresh", () => {
       data: {
         profile_id: "profile-1",
         full_name: "Buyer",
-        email: "buyer@example.test",
+        email: "archive-f979a1713bf6@example.invalid",
         roles: [mocks.role],
       },
       error: null,

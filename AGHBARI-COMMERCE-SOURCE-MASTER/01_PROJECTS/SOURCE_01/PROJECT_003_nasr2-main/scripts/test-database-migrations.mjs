@@ -188,8 +188,8 @@ async function main() {
     `insert into public.profiles(id,auth_user_id,organization_id,full_name,email)
       values ($1,$2,$3,$4,$5), ($6,$7,$3,$8,$9)
       on conflict (id) do nothing`,
-    [profileId, authUserId, organizationId, "CI Customer One", "ci-customer-one@example.test",
-      secondProfileId, secondAuthUserId, "CI Customer Two", "ci-customer-two@example.test"],
+    [profileId, authUserId, organizationId, "CI Customer One", "archive-52c22cf72803@example.invalid",
+      secondProfileId, secondAuthUserId, "CI Customer Two", "archive-0b6eb3728192@example.invalid"],
   );
   await db.unsafe(
     `insert into public.user_roles(profile_id,role)
@@ -201,8 +201,8 @@ async function main() {
     `insert into public.customers(
        organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at
      ) values
-       ($1,$2,'CI-CUST-01','CI Company One','CI Customer One','7771111111','ci-customer-one@example.test','wholesale',1000000,0,'approved',now()),
-       ($1,$3,'CI-CUST-02','CI Company Two','CI Customer Two','7772222222','ci-customer-two@example.test','retail',100000,0,'approved',now())
+       ($1,$2,'CI-CUST-01','CI Company One','CI Customer One','7771111111','archive-52c22cf72803@example.invalid','wholesale',1000000,0,'approved',now()),
+       ($1,$3,'CI-CUST-02','CI Company Two','CI Customer Two','7772222222','archive-0b6eb3728192@example.invalid','retail',100000,0,'approved',now())
      on conflict (organization_id,customer_code) do nothing`,
     [organizationId, profileId, secondProfileId],
   );
@@ -215,7 +215,7 @@ async function main() {
   assert.equal(customerOne.length,1);
   const customerOneId=customerOne[0].id;
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const first=await db.unsafe(
     "select public.save_customer_address($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::text,$8::text,$9::text,$10::text,$11::text,$12::boolean) as id",
@@ -241,7 +241,7 @@ async function main() {
     ()=>db.unsafe("update public.customer_addresses set label='Forged' where id=$1",[secondId]),/permission denied/i);
 
   await db.unsafe("reset role");
-  await setIdentity(secondAuthUserId,"ci-customer-two@example.test");
+  await setIdentity(secondAuthUserId,"archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   const crossCustomer=await db.unsafe("select id from public.customer_addresses where id=$1",[secondId]);
   assert.equal(crossCustomer.length,0,"same-organization customers must not see each other's addresses");
@@ -251,7 +251,7 @@ async function main() {
     /not found|not owned|42501/i);
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("direct customer address DELETE is forbidden",
     ()=>db.unsafe("delete from public.customer_addresses where id=$1",[secondId]),/permission denied/i);
@@ -271,7 +271,7 @@ async function main() {
   await db.unsafe("set role authenticated");
   const firstContactResult = await db.unsafe(
     "select public.save_customer_company_contact($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::boolean) as id",
-    [null, "CI Purchasing Contact", "Buyer", "Procurement", "7771113333", "buyer@example.test", false],
+    [null, "CI Purchasing Contact", "Buyer", "Procurement", "7771113333", "archive-f979a1713bf6@example.invalid", false],
   );
   const firstContactId = firstContactResult[0].id;
   const firstContact = await db.unsafe("select id,is_primary from public.customer_company_contacts where id=$1", [firstContactId]);
@@ -279,7 +279,7 @@ async function main() {
   assert.equal(firstContact[0].is_primary, true, "the first company contact becomes primary");
   const secondContactResult = await db.unsafe(
     "select public.save_customer_company_contact($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::boolean) as id",
-    [null, "CI Accounts Contact", "Accountant", "Finance", "7771114444", "accounts@example.test", false],
+    [null, "CI Accounts Contact", "Accountant", "Finance", "7771114444", "archive-2d589fdc0e90@example.invalid", false],
   );
   const secondContactId = secondContactResult[0].id;
   const secondContact = await db.unsafe("select id,is_primary from public.customer_company_contacts where id=$1", [secondContactId]);
@@ -298,7 +298,7 @@ async function main() {
       [null, "Bad Phone Contact", null, null, "123", null, false]),
     /invalid|phone|contact fields/i);
   await db.unsafe("reset role");
-  await setIdentity(secondAuthUserId, "ci-customer-two@example.test");
+  await setIdentity(secondAuthUserId, "archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   const foreignContact = await db.unsafe("select id from public.customer_company_contacts where id=$1", [firstContactId]);
   assert.equal(foreignContact.length, 0, "a second customer in the same tenant cannot read another company's contacts");
@@ -307,11 +307,11 @@ async function main() {
       [firstContactId, "Hijacked Contact", null, null, "7772229999", null, true]),
     /not found|not owned|42501/i);
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await db.unsafe(
     "select public.save_customer_company_contact($1::uuid,$2::text,$3::text,$4::text,$5::text,$6::text,$7::boolean)",
-    [secondContactId, "CI Accounts Contact", "Accountant", "Finance", "7771114444", "accounts@example.test", true],
+    [secondContactId, "CI Accounts Contact", "Accountant", "Finance", "7771114444", "archive-2d589fdc0e90@example.invalid", true],
   );
   const primaryAfterTransfer = await db.unsafe("select id,is_primary from public.customer_company_contacts where customer_id=$1 order by id", [customerOneId]);
   assert.equal(primaryAfterTransfer.filter(row => row.is_primary).length, 1, "exactly one company contact is primary after reassignment");
@@ -334,7 +334,7 @@ async function main() {
   const operationsStaffProfileId = "f4444444-4444-4444-8444-444444444444";
   const operationsStaffAuthUserId = "44444444-4444-4444-8444-444444444444";
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Operations Staff','ci-operations-staff@example.test',true) on conflict(id) do nothing",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Operations Staff','archive-9408407553ed@example.invalid',true) on conflict(id) do nothing",
     [operationsStaffProfileId, operationsStaffAuthUserId, organizationId],
   );
   await db.unsafe(
@@ -344,7 +344,7 @@ async function main() {
   const accountantProfileId = "f5555555-5555-4555-8555-555555555555";
   const accountantAuthUserId = "55555555-5555-4555-8555-555555555555";
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Accountant','ci-accountant@example.test',true) on conflict(id) do nothing",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Accountant','archive-9320fa42e108@example.invalid',true) on conflict(id) do nothing",
     [accountantProfileId, accountantAuthUserId, organizationId],
   );
   await db.unsafe(
@@ -358,7 +358,7 @@ async function main() {
   const foreignProfileId = "a3480c93-5192-42c2-a43a-ccb53ef71fea";
   const foreignAuthUserId = "ff78feae-86d0-4906-aa9d-938c7fc0e6f5";
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'Foreign CI Profile','foreign-ci-profile@example.test',true) on conflict(id) do nothing",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'Foreign CI Profile','archive-fa48c283c2ac@example.invalid',true) on conflict(id) do nothing",
     [foreignProfileId, foreignAuthUserId, otherOrganizationId],
   );
   await db.unsafe(
@@ -380,7 +380,7 @@ async function main() {
     [auditOwnId, organizationId, staffProfileId, productId, auditForeignId, otherOrganizationId, foreignProfileId, otherProductId],
   );
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   assert.equal((await db.unsafe("select id from public.audit_logs where id=$1", [auditOwnId])).length, 0, "ordinary staff must not read audit events");
   assert.equal((await db.unsafe("select id from public.audit_logs where organization_id=$1", [otherOrganizationId])).length, 0, "ordinary staff must not read foreign-tenant audit events");
@@ -388,7 +388,7 @@ async function main() {
   await expectFailure("authenticated staff cannot update audit events directly", () => db.unsafe("update public.audit_logs set action='forged' where id=$1", [auditOwnId]), /permission denied/i);
   await expectFailure("authenticated staff cannot delete audit events directly", () => db.unsafe("delete from public.audit_logs where id=$1", [auditOwnId]), /permission denied/i);
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "ci-audit-admin@example.test");
+  await setIdentity(staffAuthUserId, "archive-84852a6f945c@example.invalid");
   await db.unsafe("set role authenticated");
   assert.equal((await db.unsafe("select id from public.audit_logs where id=$1", [auditOwnId])).length, 1, "same-tenant admin can read audit events");
   assert.equal((await db.unsafe("select id from public.audit_logs where id=$1", [auditForeignId])).length, 0, "admin cannot read foreign-tenant audit events");
@@ -500,7 +500,7 @@ async function main() {
   );
   await db.unsafe("reset role");
 
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
 
   await expectFailure(
@@ -849,7 +849,7 @@ async function main() {
       "update public.products set min_order_quantity=2,order_quantity_multiple=3 where id=$1::uuid and organization_id=$2::uuid",
       [productId,organizationId],
     );
-    await setIdentity(authUserId,"ci-customer-one@example.test");
+    await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
     await db.unsafe("set role authenticated");
     await expectFailure(
       "customer checkout rejects quantity below the server-owned minimum",
@@ -894,7 +894,7 @@ async function main() {
       [productId,organizationId,quantityPolicyBefore.min_order_quantity,quantityPolicyBefore.order_quantity_multiple],
     );
   }
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS DLV-004 customer checkout enforces server-side minimum/pack multiples and rejects invalid quantities without order or stock side effects\\n");
   await db.unsafe("set role authenticated");
@@ -921,7 +921,7 @@ async function main() {
   assert.equal(firstQuoteItems.length, 1, "RFQ should create a persisted quote line");
 
   await db.unsafe("reset role");
-  await setIdentity(secondAuthUserId, "ci-customer-two@example.test");
+  await setIdentity(secondAuthUserId, "archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   const secondIdentityQuote = await db.unsafe(
     "select public.request_sales_quote($1::jsonb,$2) as id",
@@ -933,7 +933,7 @@ async function main() {
   assert.ok(!secondVisible.some((row) => row.id === firstQuoteId), "customer two must not see customer one's quote");
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
 
 
@@ -999,7 +999,7 @@ async function main() {
     [Object.values(lifecycleIds)],
   );
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const customerLifecycleCommand = async (customerId, expectedStatus, nextStatus, reason) =>
     (await db.unsafe(
@@ -1090,7 +1090,7 @@ async function main() {
     [otherOrganizationId, foreignProfileId, lifecycleIds.foreignHistory,
       db.json({ status: "rejected" }), db.json({ status: "archived", reason: "CI foreign tenant audit fixture" })],
   );
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "archived customer without its own valid archive audit cannot be restored",
@@ -1208,7 +1208,7 @@ async function main() {
   assert.equal(tierAuditRows[0].new_value?.tier, "wholesale");
   assert.equal(tierAuditRows[0].new_value?.reason, "CI governed tier change");
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "authenticated admin cannot bypass the lifecycle RPC with a direct status update",
@@ -1221,7 +1221,7 @@ async function main() {
     /permission denied/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot change customer lifecycle",
@@ -1234,7 +1234,7 @@ async function main() {
     /active customer-management permission required/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS customer tier/lifecycle PostgreSQL commands: complete transition matrix, tenant/role/RPC-only guards, optimistic concurrency, reason validation, restore integrity, approved_at preservation and audit evidence\n");
 
@@ -1290,7 +1290,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const quoteAccept = await db.unsafe("select public.customer_respond_to_quote($1::uuid,true)", [firstQuoteId]);
   assert.ok(quoteAccept, "customer must be able to accept a quote for their account");
@@ -1306,7 +1306,7 @@ async function main() {
   assert.equal(reorderItems[0].count, 1, "reorder template must persist its items");
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const staffCustomers = await db.unsafe(
     "select id from public.customers where profile_id=$1 and organization_id=$2 limit 1",
@@ -1486,7 +1486,7 @@ async function main() {
       "values($1::uuid,'d0000000-0000-0000-0000-000000000001','reserve',2,$2::numeric,'order',$3::uuid,'CI seed persisted reservation for cancellation',$4::uuid)",
     [productId,cancellationBalanceReservedRows[0].quantity_available,cancellationOrderId,staffProfileId],
   );
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const cancellationUpdate = await db.unsafe(
     "update public.orders set status='cancelled' where id=$1::uuid returning status",
@@ -1526,7 +1526,7 @@ async function main() {
   assert.equal(cancellationHistory.length,1,"cancellation produces exactly one status-history entry");
   assert.equal(cancellationHistory[0].from_status,"confirmed");
   assert.equal(cancellationHistory[0].changed_by,staffProfileId,"cancellation history records the authorized same-tenant actor");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS DLV-007 confirmed-order cancellation releases ATP reservation once, preserves on-hand stock, writes one release movement and records the staff actor\\n");
 
@@ -1552,7 +1552,7 @@ async function main() {
   };
   const paymentAuthorizationBaseline = await readPaymentAuthorizationBoundary();
   const customerDeniedPaymentKey = randomUUID();
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot record a payment against an invoice",
@@ -1575,7 +1575,7 @@ async function main() {
     "insert into public.user_roles(profile_id,role) values($1,'manager') on conflict(profile_id,role) do nothing",
     [foreignProfileId],
   );
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "foreign-tenant manager cannot record a payment against another organization's invoice",
@@ -1593,7 +1593,7 @@ async function main() {
   );
   await db.unsafe("reset role");
   await db.unsafe("delete from public.user_roles where profile_id=$1 and role='manager'", [foreignProfileId]);
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS DLV-015 customer-payment authorization and tenant denials preserve invoice, balance, payment ledger and audit\\n");
 
@@ -1631,7 +1631,7 @@ async function main() {
     return rows[0].snapshot;
   };
   const overpaymentBefore = await readOverpaymentNoSideEffectSnapshot();
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "overpayment",
@@ -1752,8 +1752,8 @@ async function main() {
   const foreignFinanceAuthId = "88888888-8888-4888-8888-888888888882";
   await db.unsafe(
     `insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active)
-       values($1,$2,$3,'CI Finance Print Manager','ci-finance-print-manager@example.test',true),
-             ($4,$5,$6,'CI Foreign Finance Accountant','ci-foreign-finance-print@example.test',true)
+       values($1,$2,$3,'CI Finance Print Manager','archive-752e9deeb1ab@example.invalid',true),
+             ($4,$5,$6,'CI Foreign Finance Accountant','archive-2feea256eed7@example.invalid',true)
        on conflict(id) do nothing`,
     [managerPrintProfileId, managerPrintAuthId, organizationId,
       foreignFinanceProfileId, foreignFinanceAuthId, otherOrganizationId],
@@ -1800,7 +1800,7 @@ async function main() {
   ))[0].id;
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const printReceipt = (await db.unsafe(
     "select public.receive_customer_return($1::uuid,$2::uuid,$3::jsonb,$4::text,$5::text) as result",
@@ -1812,7 +1812,7 @@ async function main() {
   assert.equal(Number(printReceipt.received_quantity), 1);
 
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const printReceivable = (await db.unsafe(
     "select public.create_accounting_account($1,$2,$3,null,$4) as result",
@@ -1857,7 +1857,7 @@ async function main() {
   let originalPrintCustomerLabels;
   try {
     await db.unsafe("reset role");
-    await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+    await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
     await db.unsafe("set role authenticated");
     const temporaryPrintCreditPosting = (await db.unsafe(
       "select public.post_general_journal_entry($1::uuid) as result",
@@ -1879,9 +1879,9 @@ async function main() {
       [customerOneId, organizationId],
     );
     for (const [actorId, email, roleLabel] of [
-      [staffAuthUserId, "admin@aghbari.ye", "admin"],
-      [accountantAuthUserId, "ci-accountant@example.test", "accountant"],
-      [managerPrintAuthId, "ci-finance-print-manager@example.test", "manager"],
+      [staffAuthUserId, "archive-4a29d8d87a0f@example.invalid", "admin"],
+      [accountantAuthUserId, "archive-9320fa42e108@example.invalid", "accountant"],
+      [managerPrintAuthId, "archive-752e9deeb1ab@example.invalid", "manager"],
     ]) {
       await db.unsafe("reset role");
       await setIdentity(actorId, email);
@@ -2056,7 +2056,7 @@ async function main() {
   }
 
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot list financial print options",
@@ -2080,7 +2080,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(foreignFinanceAuthId, "ci-foreign-finance-print@example.test");
+  await setIdentity(foreignFinanceAuthId, "archive-2feea256eed7@example.invalid");
   await db.unsafe("set role authenticated");
   const foreignOptions = (await db.unsafe(
     "select public.get_finance_document_print_options($1::integer) as result", [100],
@@ -2109,7 +2109,7 @@ async function main() {
 
   // Customers receive allowed statement amounts only through the account-statement RPC.
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot list staff financial print options",
@@ -2224,7 +2224,7 @@ async function main() {
   assert.ok(expectedFinanceInvoiceCount >= 206,
     "pagination acceptance requires the original invoice plus all 205 deterministic cap-fixture invoices");
 
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const readFinanceInvoicePage = async (limit, beforeIssuedAt = null, beforeId = null) => {
     const rows = await db.unsafe(
@@ -2325,7 +2325,7 @@ async function main() {
   }
 
   // Restore the role-scoped accountant session before exercising malformed pagination calls.
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
 
   const invalidFinanceInvoiceRequests = [
@@ -2345,7 +2345,7 @@ async function main() {
   }
 
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary operational staff cannot read the finance invoice ledger page",
@@ -2354,7 +2354,7 @@ async function main() {
     "42501",
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customers cannot read the staff finance invoice ledger page",
@@ -2373,7 +2373,7 @@ async function main() {
     "foreign finance scope fixture must resolve one active finance actor");
   assert.notEqual(foreignFinanceScope[0].organization_id, organizationId,
     "foreign finance actor must belong to a distinct organization");
-  await setIdentity(foreignFinanceAuthId, "ci-foreign-finance-print@example.test");
+  await setIdentity(foreignFinanceAuthId, "archive-2feea256eed7@example.invalid");
   await db.unsafe("set role authenticated");
   const foreignFinancePage = await readFinanceInvoicePage(100);
   assert.ok(foreignFinancePage.invoices.every((row) => row.organization_id === foreignFinanceScope[0].organization_id),
@@ -2425,7 +2425,7 @@ async function main() {
   assert.equal(Number(voidInvoiceResult[0].total_amount),900,"void invoice fixture should carry a large amount that would be visible if incorrectly included");
   assert.equal(Number(voidPaymentResult[0].amount),500,"void invoice fixture should carry a recorded payment that must also be excluded");
 
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const capStatementSnapshot = await db.unsafe("select public.get_customer_account_statement() as result");
   const capStatement = capStatementSnapshot[0].result;
@@ -2477,7 +2477,7 @@ async function main() {
 
   // A second customer in the same organization must never receive the first customer's statement.
   await db.unsafe("reset role");
-  await setIdentity(secondAuthUserId, "ci-customer-two@example.test");
+  await setIdentity(secondAuthUserId, "archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   const otherStatementResult = await db.unsafe("select public.get_customer_account_statement() as result");
   assert.deepEqual(otherStatementResult[0].result.invoices, [], "customer two must not see customer one's invoice");
@@ -2497,7 +2497,7 @@ async function main() {
   // Disabled profiles must lose even the explicit statement RPC path.
   await db.unsafe("reset role");
   await db.unsafe("update public.profiles set is_active=false where id=$1", [profileId]);
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "inactive customer statement access",
@@ -2511,7 +2511,7 @@ async function main() {
   );
   await db.unsafe("reset role");
   await db.unsafe("update public.profiles set is_active=true where id=$1", [profileId]);
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
 
   const safeInvoiceRows = await db.unsafe(
@@ -2556,7 +2556,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot read finance aggregates",
@@ -2601,7 +2601,7 @@ async function main() {
     };
   };
   const ordinaryStaffPaymentBefore = await readOrdinaryStaffPaymentDenialSnapshots();
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot record customer payments",
@@ -2683,7 +2683,7 @@ async function main() {
     [accountantPriceProductId, organizationId],
   );
   assert.equal(Number(expectedAccountantRetailRows[0].price), 1234, "accountant fixture's authoritative retail price is distinct from base_price");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const accountantRoleContext = await db.unsafe(`
     select p.id, p.auth_user_id, p.is_active, p.organization_id,
@@ -2723,7 +2723,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const listedUsers = await db.unsafe("select public.list_organization_user_roles() as result");
   const listedRows = listedUsers[0].result;
@@ -2773,7 +2773,7 @@ async function main() {
   };
   const assertDeniedRoleChangeHasNoMutation = async (label, targetProfileId, requestedRoles, pattern, sqlState) => {
     const before = await snapshotRoleAssignmentState(targetProfileId);
-    await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+    await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
     await db.unsafe("set role authenticated");
     await expectFailure(
       label,
@@ -2790,7 +2790,7 @@ async function main() {
       before,
       label + " must preserve target profile, role assignments, and role-change audit history",
     );
-    await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+    await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
     await db.unsafe("set role authenticated");
   };
 
@@ -2885,7 +2885,7 @@ async function main() {
   );
   assert.equal(stockBeforePurchase.length,1,"CI receiving fixture must use a persisted warehouse balance");
   const openingOnHand = Number(stockBeforePurchase[0].quantity_on_hand);
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const purchaseLines = db.json([{product_id:productId,quantity:2,unit_cost:12.5}]);
   const createPoResult = await db.unsafe(
@@ -3003,7 +3003,7 @@ async function main() {
 
   await expectPurchaseOrderCancellationDenied(
     operationsStaffAuthUserId,
-    "ci-operations-staff@example.test",
+    "archive-9408407553ed@example.invalid",
     "same-tenant ordinary staff cannot cancel a purchase order",
     "42501",
     /admin or manager role required to cancel purchase orders/i,
@@ -3016,7 +3016,7 @@ async function main() {
     /purchase order is not available in this organization/i,
   );
 
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const cancelledUnknownCost = await db.unsafe(
     "select public.cancel_purchase_order($1::uuid,$2::text) as result",
@@ -3043,7 +3043,7 @@ async function main() {
   );
   assert.equal(Number(stockBeforePosting[0].quantity_on_hand),openingOnHand,
     "purchase draft/submission and rejected over-receipt must not change on-hand inventory");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const partialLines = [{item_id:poItemId,quantity:1.25}];
   // Force two authenticated receivers to queue at the documented warehouse lock.
@@ -3063,7 +3063,7 @@ async function main() {
     );
     await receiptRaceRacer.unsafe("select set_config('request.jwt.claim.sub',$1,false)",[staffAuthUserId]);
     await receiptRaceRacer.unsafe("select set_config('request.jwt.claims',$1,false)",[
-      JSON.stringify({sub:staffAuthUserId,email:"admin@aghbari.ye",role:"authenticated",session_id:staffAuthUserId}),
+      JSON.stringify({sub:staffAuthUserId,email:"archive-4a29d8d87a0f@example.invalid",role:"authenticated",session_id:staffAuthUserId}),
     ]);
     await receiptRaceRacer.unsafe("set role authenticated");
     await db.unsafe("select set_config('application_name',$1,false)",["ci-po-receive-a"]);
@@ -3175,7 +3175,7 @@ async function main() {
   );
   assert.equal(receivingTaskRows.length,1,"submitted purchase order must produce one idempotent warehouse task");
   assert.ok(["pending","in_progress"].includes(receivingTaskRows[0].status),"partial receipt must leave the receiving task open");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const finalReceiptResult = await db.unsafe(
     "select public.receive_purchase_order($1::uuid,$2::jsonb,$3::text,$4::text) as result",
@@ -3184,7 +3184,7 @@ async function main() {
   assert.equal(finalReceiptResult[0].result.purchase_order.status,"received");
   assert.equal(Number(finalReceiptResult[0].result.purchase_order.items[0].quantity_received),2);
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary customer cannot read the purchase-order inbox",
@@ -3197,7 +3197,7 @@ async function main() {
     /permission denied/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const finalStock = await db.unsafe(
     "select quantity_on_hand from public.inventory_balances where product_id=$1 and warehouse_id=$2",
@@ -3273,7 +3273,7 @@ async function main() {
   process.stdout.write("PASS order lifecycle audit: ordered transitions, same-tenant actor attribution and no audit row for rejected cancellation\\n");
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const reviewOrderResult = await db.unsafe(
     "select public.submit_customer_order($1::jsonb,$2,$3,$4,$5,$6,$7) as result",
@@ -3290,7 +3290,7 @@ async function main() {
 
   // Switch to staff identity before reading any financial line fields.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const staffReviewItems = await db.unsafe(
     "select id,quantity,unit_price_snapshot from public.fetch_staff_order_items($1::uuid)",
@@ -3383,7 +3383,7 @@ async function main() {
     `insert into public.customers(
        organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at
      ) values($1,$2,'CI-ONYX-FOREIGN','CI Onyx Foreign Customer','CI Foreign Contact','7779999999',
-       'ci-onyx-foreign@example.test','wholesale',0,0,'approved',now())
+       'archive-278ef6cbfdf7@example.invalid','wholesale',0,0,'approved',now())
      returning id`,
     [otherOrganizationId, foreignProfileId],
   );
@@ -3405,7 +3405,7 @@ async function main() {
     /order not found in the active organization/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot prepare an Onyx order export",
@@ -3413,7 +3413,7 @@ async function main() {
     /staff permission required/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "staff cannot bypass the product price boundary with a direct table read",
@@ -3528,7 +3528,7 @@ async function main() {
         await connection.unsafe("select set_config('application_name',$1,false)", [appName]);
         await connection.unsafe("select set_config('request.jwt.claim.sub',$1,false)", [staffAuthUserId]);
         await connection.unsafe("select set_config('request.jwt.claims',$1,false)", [
-          JSON.stringify({ sub: staffAuthUserId, email: "admin@aghbari.ye", role: "authenticated", session_id: staffAuthUserId }),
+          JSON.stringify({ sub: staffAuthUserId, email: "archive-4a29d8d87a0f@example.invalid", role: "authenticated", session_id: staffAuthUserId }),
         ]);
         await connection.unsafe("set role authenticated");
       }));
@@ -3849,7 +3849,7 @@ async function main() {
   assert.equal(chunkRowsAfter[0].count, 0, "cross-tenant denial must not persist chunk metadata");
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const chunkRaceGate = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
   const chunkRaceA = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
@@ -3861,7 +3861,7 @@ async function main() {
     await connection.unsafe("select set_config('application_name',$1,false)", [appName]);
     await connection.unsafe("select set_config('request.jwt.claim.sub',$1,false)", [staffAuthUserId]);
     await connection.unsafe("select set_config('request.jwt.claims',$1,false)", [
-      JSON.stringify({ sub: staffAuthUserId, email: "admin@aghbari.ye", role: "authenticated", session_id: staffAuthUserId }),
+      JSON.stringify({ sub: staffAuthUserId, email: "archive-4a29d8d87a0f@example.invalid", role: "authenticated", session_id: staffAuthUserId }),
     ]);
     await connection.unsafe("set role authenticated");
   };
@@ -3936,7 +3936,7 @@ async function main() {
   assert.equal(persistedChunkRaceRows[0].chunk_hash, "a".repeat(64));
   assert.equal(persistedChunkRaceSession[0].verified_chunks, 1);
   assert.equal(persistedChunkRaceSession[0].status, "uploaded");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS import upload chunks: cross-tenant denial is side-effect free and concurrent identical registrations persist one canonical chunk.\\n");
 
@@ -4012,7 +4012,7 @@ async function main() {
     );
   }
 
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot distinguish an existing foreign import job from an unknown job",
@@ -4028,7 +4028,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "staff cannot distinguish a foreign import job from an unknown job",
@@ -4167,7 +4167,7 @@ async function main() {
 
   // A staff-only operator may import data but cannot roll back a published snapshot.
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   const captureImportRollbackDenialState = async () => {
     await db.unsafe("reset role");
@@ -4212,7 +4212,7 @@ async function main() {
     "insert into public.user_roles(profile_id,role) values($1::uuid,'manager') on conflict(profile_id,role) do nothing",
     [foreignProfileId],
   );
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   const importRollbackForeignStateBefore = await captureImportRollbackDenialState();
   await expectFailure(
@@ -4230,7 +4230,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
 
   // Rollback archives only the latest published snapshot; it never deletes imported/snapshot rows.
@@ -4524,7 +4524,7 @@ async function main() {
   const retailCustomerId = retailCustomerRows[0].id;
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const baselineRows = await db.unsafe(
     "select public.preview_customer_tier_price($1::uuid,$2::uuid,$3::numeric) as result",
@@ -4535,7 +4535,7 @@ async function main() {
   assert.ok(Number.isFinite(baselineUnitPrice) && baselineUnitPrice >= 0, "baseline price must come from the shared deterministic resolver");
 
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   const submittedRuleRows = await db.unsafe(
     "insert into public.pricing_rules(organization_id,name,scope_type,scope_value,base_type,base_source,adjustment_type,calculation_method,adjustment_value,target_tier,min_quantity,min_price,max_price,priority,is_active) values($1,'CI approval workflow rule','product',$2,'base_price','base_price','percentage','add_percentage',5,'both',1,null,null,1,true) returning id,requires_approval,submitted_by,approved_at",
@@ -4570,7 +4570,7 @@ async function main() {
   assert.equal(pendingApprovalBaseline.rule.approved_at, null);
   assert.equal(pendingApprovalBaseline.rule.requires_approval, true);
 
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot forge pricing-rule approval state",
@@ -4599,7 +4599,7 @@ async function main() {
     "ordinary staff approval and direct-write denials leave the pending rule and audit history unchanged",
   );
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "manager cannot approve a submitted pricing rule without a meaningful rationale",
@@ -4619,7 +4619,7 @@ async function main() {
     "insert into public.user_roles(profile_id,role) values($1,'manager') on conflict(profile_id,role) do nothing",
     [foreignProfileId],
   );
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "foreign-tenant manager cannot approve another organization's pricing rule",
@@ -4640,7 +4640,7 @@ async function main() {
     "insert into public.user_roles(profile_id,role) values($1,'manager') on conflict(profile_id,role) do nothing",
     [operationsStaffProfileId],
   );
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "a manager cannot approve the pricing rule submitted by the same identity",
@@ -4655,7 +4655,7 @@ async function main() {
   );
   await db.unsafe("delete from public.user_roles where profile_id=$1 and role='manager'", [operationsStaffProfileId]);
 
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
 
   const previewBeforeApprovalRows = await db.unsafe(
@@ -4667,7 +4667,7 @@ async function main() {
   assert.equal(Number(previewBeforeApproval.line_total), Math.round(baselineUnitPrice * 3 * 100) / 100);
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const approvedRuleResult = await db.unsafe(
     "select public.approve_pricing_rule($1::uuid,$2) as result",
@@ -4716,7 +4716,7 @@ async function main() {
   assert.deepEqual(imageBucketRows[0].allowed_mime_types, ["image/webp"]);
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "staff cannot bypass the authenticated product-image Edge Function with a direct Storage insert",
@@ -4725,7 +4725,7 @@ async function main() {
     /permission denied|row-level security/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customers cannot bypass the product-image Edge Function",
@@ -4742,7 +4742,7 @@ async function main() {
     /permission denied|row-level security/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   process.stdout.write("PASS product image storage boundary: public WebP catalog bucket, 8 MiB limit, direct browser writes denied; server Edge Function enforces tenant/product/role and WebP signature\\n");
 
   // AGH-PRICE-PRIVACY-LEGACY-RPC-001: the internal pricing implementation must never be browser-callable.
@@ -4763,7 +4763,7 @@ async function main() {
     /permission denied/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot execute internal order pricing",
@@ -4772,7 +4772,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "accountant cannot open operational pricing preview",
@@ -4780,7 +4780,7 @@ async function main() {
     /active staff role required for pricing preview/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot call staff-only pricing preview",
@@ -4789,7 +4789,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await db.unsafe("delete from public.pricing_rules where id=$1", [submittedRule.id]);
   process.stdout.write("PASS pricing approval gate, protected approval state, audit rationale, shared customer-tier preview and role denial\n");
@@ -4807,20 +4807,20 @@ async function main() {
   const legacyMemberProfileId=(await db.unsafe("select gen_random_uuid()::text as id"))[0].id;
   const legacyMemberAuthUserId=(await db.unsafe("select gen_random_uuid()::text as id"))[0].id;
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Invited Buyer','ci-invited-buyer@example.test',true),($4,$5,$3,'CI Invited Finance','ci-invited-finance@example.test',true),($6,$7,$3,'CI Unconfirmed Member','ci-unconfirmed-member@example.test',true),($8,$9,$3,'CI Legacy Member','ci-legacy-member@example.test',true)",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Invited Buyer','archive-f791f00a7588@example.invalid',true),($4,$5,$3,'CI Invited Finance','archive-ccc3298f6e35@example.invalid',true),($6,$7,$3,'CI Unconfirmed Member','archive-e11695ce89ba@example.invalid',true),($8,$9,$3,'CI Legacy Member','archive-0399138c3d70@example.invalid',true)",
     [invitedProfileId,invitedAuthUserId,organizationId,financeProfileId,financeAuthUserId,unconfirmedMemberProfileId,unconfirmedMemberAuthUserId,legacyMemberProfileId,legacyMemberAuthUserId],
   );
   await db.unsafe("insert into public.user_roles(profile_id,role) values($1,'customer'),($2,'customer'),($3,'customer'),($4,'customer') on conflict(profile_id,role) do nothing",[invitedProfileId,financeProfileId,unconfirmedMemberProfileId,legacyMemberProfileId]);
   await db.unsafe(
     "insert into auth.users(id,email,email_confirmed_at) values($1,$2,now()),($3,$4,now()),($5,$6,now()),($7,$8,null),($9,$10,now()) on conflict(id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at",
-    [secondAuthUserId,"ci-customer-two@example.test",invitedAuthUserId,"ci-invited-buyer@example.test",financeAuthUserId,"ci-invited-finance@example.test",unconfirmedMemberAuthUserId,"ci-unconfirmed-member@example.test",legacyMemberAuthUserId,"ci-legacy-member@example.test"],
+    [secondAuthUserId,"archive-0b6eb3728192@example.invalid",invitedAuthUserId,"archive-f791f00a7588@example.invalid",financeAuthUserId,"archive-ccc3298f6e35@example.invalid",unconfirmedMemberAuthUserId,"archive-e11695ce89ba@example.invalid",legacyMemberAuthUserId,"archive-0399138c3d70@example.invalid"],
   );
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
-  const inviteRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["ci-invited-buyer@example.test","buyer"]);
+  const inviteRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["archive-f791f00a7588@example.invalid","buyer"]);
   const invite=inviteRows[0].result;
   assert.match(invite.invitation_token,/^[0-9a-f]{64}$/i,"owner receives a one-time random invitation token");
-  assert.equal(invite.invited_email,"ci-invited-buyer@example.test");
+  assert.equal(invite.invited_email,"archive-f791f00a7588@example.invalid");
   await expectFailure("authenticated users cannot enumerate invitation tokens",
     ()=>db.unsafe("select id,token_hash from public.customer_company_invitations where id=$1",[invite.invitation_id]),/permission denied/i);
   await expectFailure("authenticated users cannot read membership rows directly",
@@ -4843,12 +4843,12 @@ async function main() {
   const expectedCompanyTokenHash=(await db.unsafe("select public.customer_company_invitation_sha256($1::text) as hash",[invite.invitation_token]))[0].hash;
   assert.equal(storedHash[0].token_hash,expectedCompanyTokenHash,"only the SHA-256 digest is persisted, never the raw bearer token; hashing resolves the installed pgcrypto schema");
 
-  await setIdentity(secondAuthUserId,"ci-customer-two@example.test");
+  await setIdentity(secondAuthUserId,"archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("a different email cannot claim an invitation",
     ()=>db.unsafe("select public.accept_customer_company_invitation($1::text)",[invite.invitation_token]),/البريد الإلكتروني الذي استلم/i);
   await db.unsafe("reset role");
-  await setIdentity(invitedAuthUserId,"ci-invited-buyer@example.test");
+  await setIdentity(invitedAuthUserId,"archive-f791f00a7588@example.invalid");
   await db.unsafe("set role authenticated");
   const identityContext=await db.unsafe("select auth.uid() as auth_id,public.current_profile_id() as profile_id,public.current_organization_id() as current_org,(select p.organization_id from public.profiles p where p.auth_user_id=auth.uid()) as profile_org");
   assert.equal(identityContext[0].auth_id,invitedAuthUserId,"the test JWT must resolve to the invited authentication ID");
@@ -4888,27 +4888,27 @@ async function main() {
     ()=>db.unsafe("select public.accept_customer_company_invitation($1::text)",[invite.invitation_token]),/استُخدمت|الدعوة غير موجودة/i);
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
-  const companySecurityUnconfirmedRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["ci-unconfirmed-member@example.test","viewer"]);
+  const companySecurityUnconfirmedRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["archive-e11695ce89ba@example.invalid","viewer"]);
   const companySecurityUnconfirmedInvite=companySecurityUnconfirmedRows[0].result;
   await db.unsafe("reset role");
-  await setIdentity(unconfirmedMemberAuthUserId,"ci-unconfirmed-member@example.test");
+  await setIdentity(unconfirmedMemberAuthUserId,"archive-e11695ce89ba@example.invalid");
   // Simulate a stale/incorrect positive claim: the persistent auth.users row remains unconfirmed.
   await db.unsafe("select set_config('request.jwt.claims', $1, false)",[
-    JSON.stringify({sub:unconfirmedMemberAuthUserId,email:"ci-unconfirmed-member@example.test",email_confirmed_at:new Date().toISOString(),role:"authenticated",session_id:unconfirmedMemberAuthUserId}),
+    JSON.stringify({sub:unconfirmedMemberAuthUserId,email:"archive-e11695ce89ba@example.invalid",email_confirmed_at:new Date().toISOString(),role:"authenticated",session_id:unconfirmedMemberAuthUserId}),
   ]);
   await db.unsafe("set role authenticated");
   await expectFailure("company invitation rejects unconfirmed auth.users even if the JWT says confirmed",
     ()=>db.unsafe("select public.accept_customer_company_invitation($1::text)",[companySecurityUnconfirmedInvite.invitation_token]),
     /أكّد بريدك الإلكتروني قبل قبول الدعوة/i);
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const companySecurityRevocationResult=await db.unsafe("select public.revoke_customer_company_invitation($1::uuid) as result",[companySecurityUnconfirmedInvite.invitation_id]);
   assert.equal(companySecurityRevocationResult[0].result,true,"company owner can revoke a pending invitation within its tenant");
   await db.unsafe("reset role");
-  await setIdentity(unconfirmedMemberAuthUserId,"ci-unconfirmed-member@example.test");
+  await setIdentity(unconfirmedMemberAuthUserId,"archive-e11695ce89ba@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("revoked company invitation cannot be accepted",
     ()=>db.unsafe("select public.accept_customer_company_invitation($1::text)",[companySecurityUnconfirmedInvite.invitation_token]),
@@ -4919,15 +4919,15 @@ async function main() {
   const companySecurityLegacyToken="c".repeat(64);
   await db.unsafe(
     "insert into public.customer_company_invitations(organization_id,customer_id,invited_email,member_role,token_hash,status,invited_by,expires_at) values($1,$2,$3,'viewer',md5($4),'pending',$5,now()+interval '7 days')",
-    [organizationId,customerOneId,"ci-legacy-member@example.test",companySecurityLegacyToken,profileId],
+    [organizationId,customerOneId,"archive-0399138c3d70@example.invalid",companySecurityLegacyToken,profileId],
   );
-  await setIdentity(legacyMemberAuthUserId,"ci-legacy-member@example.test");
+  await setIdentity(legacyMemberAuthUserId,"archive-0399138c3d70@example.invalid");
   await db.unsafe("set role authenticated");
   const companySecurityLegacyAcceptance=await db.unsafe("select public.accept_customer_company_invitation($1::text) as result",[companySecurityLegacyToken]);
   assert.equal(companySecurityLegacyAcceptance[0].result.company_name,"CI Company One","an unexpired pre-migration invitation remains redeemable");
   assert.equal(companySecurityLegacyAcceptance[0].result.member_role,"viewer");
   await db.unsafe("reset role");
-  const companySecurityLegacyStatus=await db.unsafe("select status from public.customer_company_invitations where invited_email=$1 order by created_at desc limit 1",["ci-legacy-member@example.test"]);
+  const companySecurityLegacyStatus=await db.unsafe("select status from public.customer_company_invitations where invited_email=$1 order by created_at desc limit 1",["archive-0399138c3d70@example.invalid"]);
   assert.equal(companySecurityLegacyStatus[0].status,"accepted","legacy invite acceptance transitions once and is auditable");
   const companySecurityLegacyAudit=await db.unsafe(
     "select action from public.audit_logs where organization_id=$1 and entity_type='customer_company_membership' and entity_id=$2::uuid and action='customer_company_invitation.accepted'",
@@ -4938,13 +4938,13 @@ async function main() {
   const companySecurityExpiredToken="e".repeat(64);
   await db.unsafe(
     "insert into public.customer_company_invitations(organization_id,customer_id,invited_email,member_role,token_hash,status,invited_by,expires_at) values($1,$2,$3,'viewer',md5($4),'pending',$5,now()-interval '1 minute')",
-    [organizationId,customerOneId,"ci-legacy-member@example.test",companySecurityExpiredToken,profileId],
+    [organizationId,customerOneId,"archive-0399138c3d70@example.invalid",companySecurityExpiredToken,profileId],
   );
   const companySecurityMembershipCountBeforeExpiry=await db.unsafe(
     "select count(*)::integer as count from public.customer_company_memberships " +
     "where profile_id=$1::uuid and customer_id=$2::uuid",
     [legacyMemberProfileId,customerOneId]);
-  await setIdentity(legacyMemberAuthUserId,"ci-legacy-member@example.test");
+  await setIdentity(legacyMemberAuthUserId,"archive-0399138c3d70@example.invalid");
   await db.unsafe("set role authenticated");
   const companySecurityExpiredAcceptance=await db.unsafe(
     "select public.accept_customer_company_invitation($1::text) as result",[companySecurityExpiredToken]);
@@ -4973,19 +4973,19 @@ async function main() {
   assert.equal(companySecurityExpiredAudit.length,1,"expired legacy invitation creates exactly one audit event");
   assert.equal(companySecurityExpiredAudit[0].actor_id,legacyMemberProfileId,"expiry audit attributes the invited actor");
   assert.equal(companySecurityExpiredAudit[0].new_value.status,"expired");
-  await setIdentity(legacyMemberAuthUserId,"ci-legacy-member@example.test");
+  await setIdentity(legacyMemberAuthUserId,"archive-0399138c3d70@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("expired company invitation token cannot be replayed",
     ()=>db.unsafe("select public.accept_customer_company_invitation($1::text)",[companySecurityExpiredToken]),
     /الدعوة غير موجودة أو استُخدمت أو أُلغيت/i);
   await db.unsafe("reset role");
 
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
-  const financeInviteRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["ci-invited-finance@example.test","finance"]);
+  const financeInviteRows=await db.unsafe("select public.create_customer_company_invitation($1::text,$2::text) as result",["archive-ccc3298f6e35@example.invalid","finance"]);
   const financeInvite=financeInviteRows[0].result;
   await db.unsafe("reset role");
-  await setIdentity(financeAuthUserId,"ci-invited-finance@example.test");
+  await setIdentity(financeAuthUserId,"archive-ccc3298f6e35@example.invalid");
   await db.unsafe("set role authenticated");
   await db.unsafe("select public.accept_customer_company_invitation($1::text)",[financeInvite.invitation_token]);
   const financeScope=await db.unsafe("select public.current_customer_id() as customer_id,public.current_customer_can('orders.create') as can_order,public.current_customer_can('statement.read') as can_statement");
@@ -4998,7 +4998,7 @@ async function main() {
     /not allowed to place orders/i);
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const memberList=await db.unsafe("select public.list_customer_company_members() as result");
   assert.ok(memberList[0].result.members.some(row=>row.profile_id===invitedProfileId&&row.status==="active"));
@@ -5008,13 +5008,13 @@ async function main() {
     customerId: customerOneId,
     productId,
     ownerAuthUserId: authUserId,
-    ownerEmail: "ci-customer-one@example.test",
+    ownerEmail: "archive-52c22cf72803@example.invalid",
     memberProfileId: invitedProfileId,
     memberAuthUserId: invitedAuthUserId,
-    memberEmail: "ci-invited-buyer@example.test",
+    memberEmail: "archive-f791f00a7588@example.invalid",
   });
   await db.unsafe("reset role");
-  await setIdentity(invitedAuthUserId,"ci-invited-buyer@example.test");
+  await setIdentity(invitedAuthUserId,"archive-f791f00a7588@example.invalid");
   await db.unsafe("set role authenticated");
   const revokedScope=await db.unsafe("select public.current_customer_id() as customer_id,public.current_customer_can('orders.read') as can_read");
   assert.equal(revokedScope[0].customer_id,null,"revocation removes active company scope");
@@ -5024,7 +5024,7 @@ async function main() {
 
   // AGH-AI-GATEWAY-001: configuration authorization, atomic budget reservation and usage audit.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const aiSettings = {
     ai_enabled: true, fallback_enabled: true,
@@ -5042,7 +5042,7 @@ async function main() {
     /endpoint configuration is invalid/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("customers cannot access AI gateway administration",
     () => db.unsafe("select public.get_ai_gateway_budget()"), /administrator or manager/i);
@@ -5050,7 +5050,7 @@ async function main() {
     () => db.unsafe("select * from public.ai_usage_reservations"), /permission denied/i);
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   const runtimeConfig = await db.unsafe("select public.get_ai_gateway_runtime_config($1::uuid) as result", [staffAuthUserId]);
   assert.equal(runtimeConfig[0].result.status, "enabled");
   assert.equal(runtimeConfig[0].result.organization_id, organizationId);
@@ -5094,7 +5094,7 @@ async function main() {
   assert.equal(Number(rejectedLedger[0].estimated_cost),0);
 
   await db.unsafe("set role authenticated");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await expectFailure("customers cannot configure AI budgets",
     () => db.unsafe("select public.configure_ai_usage_budget($1::jsonb)",[db.json(aiSettings)]),
     /administrator or manager/i);
@@ -5107,7 +5107,7 @@ async function main() {
 
   // AGH-TASK-ASSIGNEE-001: admin/manager assignment directory is active and organization-scoped.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const assignableDirectoryRows = await db.unsafe("select public.list_operational_task_assignees() as result");
   const assignableDirectory = assignableDirectoryRows[0].result;
@@ -5118,7 +5118,7 @@ async function main() {
 
   // AGH-OPS-TASK-CENTER-001: source-driven, idempotent tasks and role-isolated status transitions.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const taskRefresh = await db.unsafe("select public.refresh_operational_tasks() as result");
   assert.equal(taskRefresh[0].result.organization_id, organizationId, "task refresh derives tenant from the authenticated administrator");
@@ -5138,7 +5138,7 @@ async function main() {
     "select count(*)::integer as count from public.audit_logs where organization_id=$1::uuid",
     [organizationId],
   ))[0].count;
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot invoke the staff-only operational-task refresh RPC",
@@ -5162,7 +5162,7 @@ async function main() {
     "denied customer refresh must leave every task and task-state field unchanged");
   assert.equal(taskAuditCountAfterCustomerRefresh, taskAuditCountBeforeCustomerRefresh,
     "denied customer refresh must not emit audit rows");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
 
   const reviewKey = "order-review:" + staffCreatedOrder.id;
@@ -5247,7 +5247,7 @@ async function main() {
   assert.equal(reenteredTask[0].status, "pending", "only a real new threshold crossing reopens the closed task");
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const invoiceTask = await db.unsafe(
     "select id,task_role,status from public.ai_tasks where organization_id=$1 and source_event_key=$2",
@@ -5294,7 +5294,7 @@ async function main() {
     "insert into public.inventory_balances(product_id,warehouse_id,quantity_on_hand,quantity_reserved,reorder_point) values($1,$2,5,2,1) on conflict(product_id,warehouse_id) do update set quantity_on_hand=5,quantity_reserved=2,reorder_point=1",
     [productId, transferDestinationId],
   );
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const transferKey = "ci-inventory-transfer-key-000001";
   const transferArguments = [
@@ -5360,7 +5360,7 @@ async function main() {
     [organizationId],
   );
   assert.equal(foreignTransferWarehouseRows.length, 1, "the fixture needs an active warehouse in another organization");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "inventory transfer cannot target a foreign-tenant warehouse",
@@ -5417,7 +5417,7 @@ async function main() {
   const batchKey = "ci-inventory-batch-key-000001";
   const batchReason = "CI multi-product atomic transfer";
   const batchLines = [{ product_id: productId, quantity: 3.000 }, { product_id: batchProductId, quantity: 2.125 }];
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const batchReply = await db.unsafe(
     "select public.transfer_inventory_batch($1::uuid,$2::uuid,$3::text,$4::jsonb,$5::text) as result",
@@ -5435,7 +5435,7 @@ async function main() {
   assert.equal(batchHeader.length, 1);
   assert.equal(Number(batchHeader[0].line_count), 2);
   assert.equal(batchHeader[0].organization_id, organizationId);
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "authenticated staff cannot directly select batch headers",
@@ -5471,7 +5471,7 @@ async function main() {
     [batchResult.batch_id],
   );
   assert.equal(batchMovementRows.length, 4, "each product transfer writes a linked in/out movement pair");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const scopedHistory = await db.unsafe(
     "select organization_id,id from public.list_inventory_transfer_history($1)",
@@ -5511,7 +5511,7 @@ async function main() {
     { product_id: sortedProducts[0], quantity: 1 },
     { product_id: sortedProducts[1], quantity: 9 },
   ];
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "insufficient stock in one batch line rejects the complete batch",
@@ -5532,7 +5532,7 @@ async function main() {
     [organizationId, "ci-inventory-batch-rollback-0001"],
   );
   assert.equal(rollbackTransfers.length, 0, "rejected batch leaves no persisted header");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "authenticated staff cannot directly update a batch-transfer header",
@@ -5545,7 +5545,7 @@ async function main() {
     [organizationId],
   );
   assert.equal(batchForeignWarehouse.length, 1, "batch transfer security test needs a foreign-organization warehouse");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "batch transfer cannot target a warehouse in another tenant",
@@ -5556,7 +5556,7 @@ async function main() {
     /warehouse|organization/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customers cannot use the batch-transfer command",
@@ -5607,7 +5607,7 @@ async function main() {
     await connection.unsafe("select set_config('application_name',$1,false)", [appName]);
     await connection.unsafe("select set_config('request.jwt.claim.sub',$1,false)", [staffAuthUserId]);
     await connection.unsafe("select set_config('request.jwt.claims',$1,false)", [
-      JSON.stringify({ sub: staffAuthUserId, email: "admin@aghbari.ye", role: "authenticated", session_id: staffAuthUserId }),
+      JSON.stringify({ sub: staffAuthUserId, email: "archive-4a29d8d87a0f@example.invalid", role: "authenticated", session_id: staffAuthUserId }),
     ]);
     await connection.unsafe("set role authenticated");
   };
@@ -5752,7 +5752,7 @@ async function main() {
     await connection.unsafe("select set_config('application_name',$1,false)", [appName]);
     await connection.unsafe("select set_config('request.jwt.claim.sub',$1,false)", [staffAuthUserId]);
     await connection.unsafe("select set_config('request.jwt.claims',$1,false)", [
-      JSON.stringify({ sub: staffAuthUserId, email: "admin@aghbari.ye", role: "authenticated", session_id: staffAuthUserId }),
+      JSON.stringify({ sub: staffAuthUserId, email: "archive-4a29d8d87a0f@example.invalid", role: "authenticated", session_id: staffAuthUserId }),
     ]);
     await connection.unsafe("set role authenticated");
   };
@@ -5922,7 +5922,7 @@ async function main() {
       );
     }
   }
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS batch inventory transfer: tenant scope, atomic quantity bounds, reserved-stock protection, linked movement ledger, canonical idempotency, rollback and write-denial\n");
 
@@ -6031,7 +6031,7 @@ async function main() {
   };
 
   const reorderPointStaffBefore = await readReorderPointDenialSnapshots();
-  await setIdentity(resolvedReorderPointStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(resolvedReorderPointStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   try {
     await expectFailure(
@@ -6046,7 +6046,7 @@ async function main() {
   } finally {
     // Restore the manager identity even when the denial assertion itself fails.
     await db.unsafe("reset role");
-    await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+    await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   }
   const reorderPointStaffAfter = await readReorderPointDenialSnapshots();
   assert.deepEqual(
@@ -6097,7 +6097,7 @@ async function main() {
     "insert into public.products(id,organization_id,name,item_code,unit,base_price,status) values($1::uuid,$2::uuid,'CI late balance product',$3,'unit',1,'active')",
     [lateBalanceProductId,organizationId,lateBalanceItemCode],
   );
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const balanceSetSession=(await db.unsafe(
     "select public.start_stock_count($1::uuid,$2::text,$3::text) as result",
@@ -6124,7 +6124,7 @@ async function main() {
     "insert into public.inventory_balances(product_id,warehouse_id,quantity_on_hand,quantity_reserved,reorder_point) values($1::uuid,$2::uuid,4,0,0)",
     [lateBalanceProductId,testWarehouseId],
   );
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "stock-count finalization must reject a new balance created after the snapshot",
@@ -6164,7 +6164,7 @@ async function main() {
   process.stdout.write("PASS physical stock count: idempotent session, snapshot lines, audited variance adjustment and stale-balance rejection\\n");
 
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "accountants cannot finalize stock counts",
@@ -6202,7 +6202,7 @@ async function main() {
   assert.equal(accountantClaim[0].assigned_to, accountantProfileId, "starting an unassigned task claims it for the current profile");
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const customerTasks = await db.unsafe("select id from public.ai_tasks where organization_id=$1", [organizationId]);
   assert.equal(customerTasks.length, 0, "customers cannot enumerate internal operational tasks");
@@ -6220,7 +6220,7 @@ async function main() {
     [otherOrganizationId,"eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",foreignProfileId],
   ))[0].id;
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const expenseKey="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const expenseInput=["Utilities","CI-only warehouse electricity expense","125.50","YER","cash","CI-EXP-REF-01","2026-10-18"];
@@ -6264,7 +6264,7 @@ async function main() {
   );
   await expectFailure("accountant cannot void a posted cash expense",()=>db.unsafe("select public.void_cash_expense($1::uuid,$2::text)",[expenseId,"accountant cannot approve reversal"]),/administrator or manager permission required/i);
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const voidResult=(await db.unsafe("select public.void_cash_expense($1::uuid,$2::text) as result",[expenseId,"duplicate receipt entered in error"]))[0].result;
   assert.equal(voidResult.status,"void");
@@ -6279,7 +6279,7 @@ async function main() {
   const auditRows=await db.unsafe("select action from public.audit_logs where organization_id=$1 and entity_type='cash_expense' and entity_id=$2::uuid order by action",[organizationId,expenseId]);
   assert.deepEqual(auditRows.map((row)=>row.action),["cash_expense.recorded","cash_expense.voided"]);
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   assert.equal((await db.unsafe("select id from public.cash_expenses where id=$1::uuid",[expenseId])).length,0,"customer cannot read finance expenses");
   await expectFailure("customer cannot record a cash expense",()=>db.unsafe("select public.record_cash_expense($1::uuid,$2::text,$3::text,$4::numeric,$5::text,$6::text,$7::text,$8::date)",["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","Utilities","customer attempt","1.00","YER","cash",null,"2026-10-18"]),/finance permission|required/i);
@@ -6294,7 +6294,7 @@ async function main() {
     "insert into public.accounting_accounts(organization_id,code,name,account_type,created_by_profile_id) values($1,'CI-FOR-9000','Foreign ledger account','revenue',$2) returning id",
     [otherOrganizationId, foreignProfileId],
   ))[0].id;
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const debitAccountResult=(await db.unsafe(
     "select public.create_accounting_account($1,$2,$3,null,$4) as result",
@@ -6408,7 +6408,7 @@ async function main() {
     /administrator or manager permission required/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const voidedDraft=(await db.unsafe("select public.void_general_journal_draft($1::uuid,$2::text) as result",[voidDraftEntry.id,"duplicate draft created in error"]))[0].result;
   assert.equal(voidedDraft.status,"void");
@@ -6490,10 +6490,10 @@ async function main() {
   assert.equal(deniedPostBaseline.posted_at,null);
   assert.equal(deniedPostBaseline.line_count,2);
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot post a balanced general journal",
@@ -6567,7 +6567,7 @@ async function main() {
   assert.equal(journalDraftExecutePrivileges.authenticated_can_execute, true,
     "authenticated staff must reach the server-side role guard rather than relying on a missing function grant");
 
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary same-tenant staff cannot create a balanced journal draft",
@@ -6611,11 +6611,11 @@ async function main() {
     [intelOrganizationId],
   );
   await db.unsafe(
-    "insert into auth.users(id,email,email_confirmed_at) values($1,'ci-intelligence-admin@example.test',now())",
+    "insert into auth.users(id,email,email_confirmed_at) values($1,'archive-36aec5a7b345@example.invalid',now())",
     [intelAuthUserId],
   );
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Intelligence Admin','ci-intelligence-admin@example.test',true)",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Intelligence Admin','archive-36aec5a7b345@example.invalid',true)",
     [intelProfileId,intelAuthUserId,intelOrganizationId],
   );
   await db.unsafe(
@@ -6623,7 +6623,7 @@ async function main() {
     [intelProfileId],
   );
   await db.unsafe(
-    "insert into public.customers(id,organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at) values($1,$2,$3,'CI-INTEL-CUSTOMER','Confidential Intelligence Customer','Private Contact','7778889999','private-intel-customer@example.test','retail',100000,0,'approved',now())",
+    "insert into public.customers(id,organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at) values($1,$2,$3,'CI-INTEL-CUSTOMER','Confidential Intelligence Customer','Private Contact','7778889999','archive-eb5575ece70c@example.invalid','retail',100000,0,'approved',now())",
     [intelCustomerId,intelOrganizationId,intelProfileId],
   );
   await db.unsafe(
@@ -6677,7 +6677,7 @@ async function main() {
   ))[0].count;
 
   await db.unsafe("reset role");
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   const intelResult = (await db.unsafe(
     "select public.get_intelligence_aggregate($1::jsonb) as result",
@@ -6704,7 +6704,7 @@ async function main() {
   await db.unsafe("reset role");
   await db.unsafe("delete from public.customer_invoices where id=$1",[intelMissingDueInvoiceId]);
   await db.unsafe("delete from public.orders where id=$1",[intelMissingDueOrderId]);
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   const intelComplete = (await db.unsafe(
     "select public.get_intelligence_aggregate($1::jsonb) as result",
@@ -6727,7 +6727,7 @@ async function main() {
   assert.equal(Number(intelComplete.metrics[0].value),375);
   assert.equal(intelComplete.evidenceRecords.length,2);
   const intelSerialized = JSON.stringify(intelComplete);
-  assert.equal(intelSerialized.includes("private-intel-customer@example.test"),false,
+  assert.equal(intelSerialized.includes("archive-eb5575ece70c@example.invalid"),false,
     "aggregate must not expose customer email");
   assert.equal(intelSerialized.includes("7778889999"),false,
     "aggregate must not expose customer phone");
@@ -6741,7 +6741,7 @@ async function main() {
     "insert into public.customer_payments(id,organization_id,customer_id,invoice_id,amount,payment_method,paid_at,created_by) values($1,$2,$3,$4,50,'cash',$5::timestamptz+interval '1 hour',$6)",
     [intelFuturePaymentId,intelOrganizationId,intelCustomerId,intelInvoiceId,intelAsOf.as_of,intelProfileId],
   );
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   const intelHistoricalReplay = (await db.unsafe(
     "select public.get_intelligence_aggregate($1::jsonb) as result",
@@ -6796,7 +6796,7 @@ async function main() {
     "select count(*)::integer as count from public.audit_logs where organization_id=$1",
     [intelOrganizationId],
   ))[0].count;
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "decision outcome refuses a skipped approval transition",
@@ -6829,7 +6829,7 @@ async function main() {
   assert.equal(decisionEventAfterDenied,decisionEventBefore,"denied transition and idempotency conflict must not append events");
   assert.equal(decisionAuditAfterDenied,decisionAuditBefore,"denied transition and idempotency conflict must not append audit rows");
 
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
 
   const runDecisionCommand = async (
@@ -6881,7 +6881,7 @@ async function main() {
     [intelOrganizationId],
   ))[0].count;
   const foreignEvidenceMeasurement = {...decisionMeasured,evidenceIds:["invoice:"+intelForeignInvoiceId]};
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "decision MEASURE rejects foreign-tenant source evidence",
@@ -6901,7 +6901,7 @@ async function main() {
   assert.equal(decisionEventAfterForeign,decisionEventFinalBefore);
   assert.equal(decisionAuditAfterForeign,decisionAuditFinalBefore);
 
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   const decisionMeasuredKey=randomUUID();
   const decisionMeasuredResult=await runDecisionCommand(6,"MEASURE",null,null,decisionMeasured,decisionMeasuredKey);
@@ -6925,7 +6925,7 @@ async function main() {
   assert.equal(decisionPrivileges.direct_event_write,false);
   assert.equal(decisionPrivileges.can_fetch,true);
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot read private decision outcomes",
@@ -6934,7 +6934,7 @@ async function main() {
     "42501",
   );
   await db.unsafe("reset role");
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS REF-DECISION-OUTCOME-001: tenant-scoped proposal, event lifecycle, optimistic versions, idempotent replay/conflict, same-tenant complete evidence MEASURE verification, audit atomicity, direct-table denial and customer read denial\n");
 
@@ -7020,7 +7020,7 @@ async function main() {
     "select count(*)::integer as count from public.audit_logs where organization_id=$1",
     [intelOrganizationId],
   ))[0].count;
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   const inventoryAggregate=(await db.unsafe(
     "select public.get_inventory_intelligence_aggregate($1::date,$2::date,$3::timestamptz) as result",
@@ -7144,7 +7144,7 @@ async function main() {
   assert.equal(inventoryPrivileges.anon_can_execute,false);
   assert.equal(inventoryPrivileges.authenticated_can_execute,true);
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId,"ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId,"archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot read manager-only inventory intelligence",
@@ -7156,7 +7156,7 @@ async function main() {
     "42501",
   );
   await db.unsafe("reset role");
-  await setIdentity(intelAuthUserId,"ci-intelligence-admin@example.test");
+  await setIdentity(intelAuthUserId,"archive-36aec5a7b345@example.invalid");
   await db.unsafe("set role authenticated");
   process.stdout.write("PASS REF-INVENTORY-INTELLIGENCE-001: complete tenant population, ATP/reorder/sales metrics, observed receipt lead time, resolved evidence lineage, point-in-time stock semantics, read-only side effects and role denial\n");
 
@@ -7167,7 +7167,7 @@ async function main() {
   assert.equal(intelPrivileges.anon_can_execute,false);
   assert.equal(intelPrivileges.authenticated_can_execute,true);
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId,"ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId,"archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary staff cannot read finance intelligence aggregates",
@@ -7176,7 +7176,7 @@ async function main() {
     "42501",
   );
   await db.unsafe("reset role");
-  await setIdentity(authUserId,"ci-customer-one@example.test");
+  await setIdentity(authUserId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot read private finance intelligence aggregates",
@@ -7205,7 +7205,7 @@ async function main() {
   assert.equal(paymentSourceRows.length, 1, "use the persisted partial-payment source, not a client-supplied amount");
   const paymentSource = paymentSourceRows[0];
 
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const altRevenueResult = (await db.unsafe(
     "select public.create_accounting_account($1,$2,$3,null,$4) as result",
@@ -7268,7 +7268,7 @@ async function main() {
       );
       await client.unsafe("select set_config('request.jwt.claim.sub',$1,false)",[accountantAuthUserId]);
       await client.unsafe("select set_config('request.jwt.claims',$1,false)",[
-        JSON.stringify({sub:accountantAuthUserId,email:"ci-accountant@example.test",role:"authenticated",session_id:sessionId}),
+        JSON.stringify({sub:accountantAuthUserId,email:"archive-9320fa42e108@example.invalid",role:"authenticated",session_id:sessionId}),
       ]);
       await client.unsafe("set role authenticated");
       await client.unsafe("select set_config('application_name',$1,false)",[invoiceJournalApps[index]]);
@@ -7361,7 +7361,7 @@ async function main() {
   );
   assert.equal(invoiceJournalRaceAudit[0].count,1,
     "concurrent source invoice-journal requests must emit exactly one creation audit");
-  await setIdentity(accountantAuthUserId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const invoiceReplay = (await db.unsafe(
     "select public.create_customer_invoice_journal_draft($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid) as result",
@@ -7411,7 +7411,7 @@ async function main() {
     "update public.accounting_journal_lines set credit=credit+1 where organization_id=$1 and journal_entry_id=$2::uuid and line_number=2",
     [organizationId, invoiceJournalId],
   );
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "invoice journal post rejects balanced lines that no longer match the source",
@@ -7427,7 +7427,7 @@ async function main() {
     "update public.accounting_journal_lines set credit=credit-1 where organization_id=$1 and journal_entry_id=$2::uuid and line_number=2",
     [organizationId, invoiceJournalId],
   );
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const invoicePosted = (await db.unsafe("select public.post_general_journal_entry($1::uuid) as result", [invoiceJournalId]))[0].result;
   assert.equal(invoicePosted.status, "posted");
@@ -7450,7 +7450,7 @@ async function main() {
 
   const paymentJournalKey = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdc1";
   const paymentJournalRaceKey = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdc2";
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
 
   // FIN-PAYMENT-JOURNAL-001: force two authenticated accountants to contend
@@ -7486,7 +7486,7 @@ async function main() {
       );
       await client.unsafe("select set_config('request.jwt.claim.sub',$1,false)",[accountantAuthUserId]);
       await client.unsafe("select set_config('request.jwt.claims',$1,false)",[
-        JSON.stringify({sub:accountantAuthUserId,email:"ci-accountant@example.test",role:"authenticated",session_id:sessionId}),
+        JSON.stringify({sub:accountantAuthUserId,email:"archive-9320fa42e108@example.invalid",role:"authenticated",session_id:sessionId}),
       ]);
       await client.unsafe("set role authenticated");
       await client.unsafe("select set_config('application_name',$1,false)",[paymentJournalApps[index]]);
@@ -7591,7 +7591,7 @@ async function main() {
   );
   assert.equal(paymentJournalAuditRaceRows[0].count,1,
     "the concurrent source-link race must write exactly one creation audit");
-  await setIdentity(accountantAuthUserId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const runtimeAuditPaymentReplay = (await db.unsafe(
     "select public.create_customer_payment_journal_draft($1::uuid,$2::uuid,$3::uuid) as result",
@@ -7614,7 +7614,7 @@ async function main() {
     () => db.unsafe("update public.customer_payments set amount=amount+1 where id=$1::uuid", [paymentSource.id]),
     /payment is linked to an active accounting journal/i,
   );
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const paymentPosted = (await db.unsafe("select public.post_general_journal_entry($1::uuid) as result", [paymentJournalId]))[0].result;
   assert.equal(paymentPosted.status, "posted");
@@ -7638,14 +7638,14 @@ async function main() {
     () => db.unsafe("delete from public.customer_payments where id=$1::uuid", [paymentSource.id]),
     /payment has accounting history/i,
   );
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const paymentInbox = (await db.unsafe("select public.fetch_customer_payment_accounting_inbox(50,0,'posted') as result"))[0].result;
   assert.ok(paymentInbox.items.some((item) => item.id === paymentSource.id && item.journal_status === "posted"));
 
   // Reversal acceptance: manager-only, reason-required, idempotent, exact mirror and source-void safety.
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "accountant cannot create a customer-source reversal without manager authority",
@@ -7654,7 +7654,7 @@ async function main() {
     /administrator or manager permission required/i,
   );
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "source reversal rejects an empty or too-short reason",
@@ -7703,7 +7703,7 @@ async function main() {
     () => db.unsafe("update public.customer_invoices set status='void' where id=$1::uuid", [invoice.id]),
     /invoice has posted customer payments; post each payment reversal before voiding the invoice/i,
   );
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const paymentReversal = (await db.unsafe(
     "select public.create_customer_source_reversal_draft($1::text,$2::uuid,$3::text,$4::uuid) as result",
@@ -7726,7 +7726,7 @@ async function main() {
   await db.unsafe("update public.customer_invoices set status='void' where id=$1::uuid", [invoice.id]);
   const invoiceGuardResult = await db.unsafe("select status from public.customer_invoices where id=$1::uuid", [invoice.id]);
   assert.equal(invoiceGuardResult[0].status, "void", "void is allowed only after all posted invoice and payment source journals are reversed");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   async function findSourceInAccountingInbox(functionName, sourceId) {
     let offset = 0;
@@ -7809,7 +7809,7 @@ async function main() {
     };
 
     const foreignCurrencyDenialBefore = await readForeignCurrencyJournalDenialSnapshot();
-    await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+    await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
     await db.unsafe("set role authenticated");
     // Expected SQL errors abort their transaction; isolate this policy denial so the outer fixture can continue.
     await db.unsafe("savepoint foreign_currency_journal_denial");
@@ -7830,7 +7830,7 @@ async function main() {
       "foreign-currency accounting denial leaves invoice/customer/payment/audit rows byte-for-byte unchanged",
     );
 
-    await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+    await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
     await db.unsafe("set role authenticated");
     const statementBeforeUsdPayment = (await db.unsafe(
       "select public.get_staff_customer_account_statement($1::uuid) as result",
@@ -7880,7 +7880,7 @@ async function main() {
     assert.equal(Object.hasOwn(usdPaymentAudit[0].new_value, "idempotency_key"), false);
     assert.equal(Object.hasOwn(usdPaymentAudit[0].new_value, "notes"), false);
 
-    await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+    await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
     await db.unsafe("set role authenticated");
     const statementAfterUsdPayment = (await db.unsafe(
       "select public.get_staff_customer_account_statement($1::uuid) as result",
@@ -7956,7 +7956,7 @@ async function main() {
   } finally {
     await db.unsafe("rollback");
     await db.unsafe("reset role");
-    await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+    await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
     await db.unsafe("set role authenticated");
   }
 
@@ -7980,7 +7980,7 @@ async function main() {
   );
   assert.equal(rolledBackUsdAudit.length, 0, "the temporary USD audit event must roll back with its payment");
 
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const taxDraft = (await db.unsafe(
     "select public.create_customer_invoice_journal_draft($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5::uuid) as result",
@@ -8013,7 +8013,7 @@ async function main() {
   );
 
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "customer cannot enumerate customer-invoice accounting sources",
@@ -8035,7 +8035,7 @@ async function main() {
 
   // AGH-STOREFRONT-ANNOUNCEMENTS-001: date/audience filtering, tenant scope, command auth, audit and no direct table grants.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   async function addAnnouncement(title, audience, href, startsAt = null, endsAt = null) {
     const rows = await db.unsafe(
@@ -8064,7 +8064,7 @@ async function main() {
   assert.ok(staffPublicRows.some((row) => row.id === announcementStaffId));
   assert.ok(!staffPublicRows.some((row) => row.id === announcementCustomersId));
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("accountants cannot manage storefront announcements",
     () => db.unsafe("select public.get_admin_storefront_announcements()"), /active admin or manager/i);
@@ -8073,7 +8073,7 @@ async function main() {
       [null, "CI accountant denied", null, "/products", "#B99347", 50, true, null, null, "all"]),
     /active admin or manager/i);
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const customerRows = await db.unsafe("select id,audience from public.get_storefront_announcements()");
   assert.ok(customerRows.some((row) => row.id === announcementAllId));
@@ -8104,7 +8104,7 @@ async function main() {
 
   // NASR1-ORIGINAL-SPEC-PROMOTIONS-003: secure campaign management over real promotion records.
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   async function saveCiPromotion({ title, startDate = "2026-01-01", endDate = "2099-12-31", productIds = [productId] } = {}) {
     const rows = await db.unsafe(
@@ -8128,7 +8128,7 @@ async function main() {
     () => saveCiPromotion({ title: "CI invalid cross-tenant campaign", productIds: [otherProductId] }),
     /product not found in current organization/i);
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthUserId, "ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId, "archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("accountant cannot list admin promotions",
     () => db.unsafe("select * from public.get_admin_promotions()"), /active admin or manager/i);
@@ -8137,7 +8137,7 @@ async function main() {
       [null,"CI accountant denied",null,"percentage",10,[productId],[],"2026-01-01","2099-12-31",true]),
     /active admin or manager/i);
   await db.unsafe("reset role");
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const customerPublished = await db.unsafe("select id from public.get_storefront_promotions()");
   assert.ok(customerPublished.some((row) => row.id === promotionId));
@@ -8151,7 +8151,7 @@ async function main() {
   const promotionOrderKey = "ci-promotion-priced-order-" + promotionId;
   const placedRows = await db.unsafe(
     "select public.submit_customer_order($1::jsonb,$2::text,$3::text,$4::text,$5::text,$6::text,$7::text,$8::uuid) as result",
-    [db.json([{ product_id: productId, quantity: 1 }]), "campaign pricing acceptance", "CI Company One", "CI Campaign Buyer", "771234567", "cash_on_delivery", promotionOrderKey, firstId],
+    [db.json([{ product_id: productId, quantity: 1 }]), "campaign pricing acceptance", "CI Company One", "CI Campaign Buyer", "709666430", "cash_on_delivery", promotionOrderKey, firstId],
   );
   const placedResponse = typeof placedRows[0].result === "string" ? JSON.parse(placedRows[0].result) : placedRows[0].result;
   const promotionOrderId = placedResponse?.id ?? placedResponse?.order_id;
@@ -8188,7 +8188,7 @@ async function main() {
   assert.equal(Number(campaignLine.line_total), effectiveCustomerPrice);
   const campaignOrder = await db.unsafe("select total_amount from public.orders where id=$1::uuid", [promotionOrderId]);
   assert.equal(Number(campaignOrder[0].total_amount), Number(campaignLine.line_total));
-  await setIdentity(authUserId, "ci-customer-one@example.test");
+  await setIdentity(authUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("customer cannot select promotion storage directly",
     () => db.unsafe("select id from public.promotions"), /permission denied/i);
@@ -8206,7 +8206,7 @@ async function main() {
   await expectFailure("anonymous users cannot select promotion storage directly",
     () => db.unsafe("select id from public.promotions"), /permission denied/i);
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await db.unsafe("select public.set_promotion_active($1::uuid,$2::boolean)", [promotionId, false]);
   await db.unsafe("select public.set_promotion_active($1::uuid,$2::boolean)", [promotionId, false]);
@@ -8259,7 +8259,7 @@ async function main() {
     expected_price_wholesale: 95, expected_price_retail: 110,
     base_price: 101, price_wholesale_of_wholesale: 91, price_wholesale: 96, price_retail: 111,
   }];
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const gridRead=(await db.unsafe("select id,base_price,price_wholesale_of_wholesale,price_wholesale,price_retail from public.get_admin_product_price_grid() where id=$1",[productId]))[0];
   assert.deepEqual([Number(gridRead.base_price),Number(gridRead.price_wholesale_of_wholesale),Number(gridRead.price_wholesale),Number(gridRead.price_retail)],[100,90,95,110],
@@ -8296,7 +8296,7 @@ async function main() {
     "base and all three product-price tiers persist together");
   const gridAudit=await db.unsafe("select action,old_value,new_value from public.audit_logs where organization_id=$1 and entity_type='product' and entity_id=$2::uuid and action='product.price_grid_updated'",[organizationId,productId]);
   assert.equal(gridAudit.length,1,"the product tier grid change is audited");
-  await setIdentity(staffAuthUserId,"admin@aghbari.ye");
+  await setIdentity(staffAuthUserId,"archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("price grid rejects stale expected values",()=>db.unsafe("select public.save_product_price_grid($1::jsonb)",[db.json([{...priceGridPayload[0],base_price:102}])]),/changed after the grid was loaded/i);
   const crossTenantPayload=[
@@ -8307,7 +8307,7 @@ async function main() {
   await db.unsafe("reset role");
   const afterRollback=(await db.unsafe("select p.base_price,(select pp.price from public.product_prices pp where pp.product_id=p.id and pp.tier='vip' and pp.is_active order by pp.min_quantity asc limit 1) as vip_price,(select pp.price from public.product_prices pp where pp.product_id=p.id and pp.tier='wholesale' and pp.is_active order by pp.min_quantity asc limit 1) as wholesale_price,(select pp.price from public.product_prices pp where pp.product_id=p.id and pp.tier='retail' and pp.is_active order by pp.min_quantity asc limit 1) as retail_price from public.products p where p.id=$1",[productId]))[0];
   assert.deepEqual([Number(afterRollback.base_price),Number(afterRollback.vip_price),Number(afterRollback.wholesale_price),Number(afterRollback.retail_price)],[101,91,96,111],"foreign-tenant rejection rolls back the entire batch");
-  await setIdentity(accountantAuthUserId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthUserId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("accountant cannot read the price grid",()=>db.unsafe("select public.get_admin_product_price_grid()"),/active admin or manager/i);
   await expectFailure("accountant cannot read price-grid inventory summaries",()=>db.unsafe("select public.get_admin_product_price_grid_with_inventory()"),/active admin or manager/i);
@@ -8325,10 +8325,10 @@ async function main() {
   const expiredProfileId = "f1515151-1515-4151-8151-151515151511";
   const expiredAuthId = "15151515-1515-4151-8151-151515151511";
   const activationFixtures = [
-    [activationProfileId, activationAuthId, organizationId, "CI Activation Customer", "activation-client@example.test"],
-    [unconfirmedProfileId, unconfirmedAuthId, organizationId, "CI Unconfirmed Customer", "unconfirmed-client@example.test"],
-    [mismatchProfileId, mismatchAuthId, organizationId, "CI Mismatch Customer", "mismatch-client@example.test"],
-    [expiredProfileId, expiredAuthId, organizationId, "CI Expired Customer", "expired-client@example.test"],
+    [activationProfileId, activationAuthId, organizationId, "CI Activation Customer", "archive-504dffeda78e@example.invalid"],
+    [unconfirmedProfileId, unconfirmedAuthId, organizationId, "CI Unconfirmed Customer", "archive-012e2d95935e@example.invalid"],
+    [mismatchProfileId, mismatchAuthId, organizationId, "CI Mismatch Customer", "archive-39f4828d68cc@example.invalid"],
+    [expiredProfileId, expiredAuthId, organizationId, "CI Expired Customer", "archive-6d7563c4295c@example.invalid"],
   ];
   for (const [id, authId, orgId, fullName, email] of activationFixtures) {
     await db.unsafe(
@@ -8339,28 +8339,28 @@ async function main() {
   }
   await db.unsafe(
     "insert into auth.users(id,email,email_confirmed_at) values($1,$2,now()),($3,$4,null),($5,$6,now()),($7,$8,now()),($9,$10,now()) on conflict(id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at",
-    [activationAuthId,"activation-client@example.test",unconfirmedAuthId,"unconfirmed-client@example.test",mismatchAuthId,"mismatch-client@example.test",expiredAuthId,"expired-client@example.test",staffAuthUserId,"admin@aghbari.ye"],
+    [activationAuthId,"archive-504dffeda78e@example.invalid",unconfirmedAuthId,"archive-012e2d95935e@example.invalid",mismatchAuthId,"archive-39f4828d68cc@example.invalid",expiredAuthId,"archive-6d7563c4295c@example.invalid",staffAuthUserId,"archive-4a29d8d87a0f@example.invalid"],
   );
   await db.unsafe(
     "insert into auth.users(id,email,email_confirmed_at) values($1,$2,now()) on conflict(id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at",
-    [foreignAuthUserId, "foreign-ci-profile@example.test"],
+    [foreignAuthUserId, "archive-fa48c283c2ac@example.invalid"],
   );
 
   await db.unsafe(
-    "insert into public.customers(organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at) values($1,null,'CI-ACT-FOREIGN','CI Foreign Organization Customer','CI Activation Contact','7778000101','foreign-ci-profile@example.test','retail',0,0,'approved',now()) on conflict(organization_id,customer_code) do update set profile_id=null,email=excluded.email,status='approved',approved_at=now()",
+    "insert into public.customers(organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at) values($1,null,'CI-ACT-FOREIGN','CI Foreign Organization Customer','CI Activation Contact','7778000101','archive-fa48c283c2ac@example.invalid','retail',0,0,'approved',now()) on conflict(organization_id,customer_code) do update set profile_id=null,email=excluded.email,status='approved',approved_at=now()",
     [otherOrganizationId],
   );
   const foreignOrganizationCustomer = (await db.unsafe("select id from public.customers where organization_id=$1 and customer_code='CI-ACT-FOREIGN'", [otherOrganizationId]))[0].id;
 
   const activationCodes = [
-    ["CI-ACT-01", "CI Activation Customer Record", "activation-client@example.test"],
-    ["CI-ACT-02", "CI Unconfirmed Customer Record", "unconfirmed-client@example.test"],
-    ["CI-ACT-03", "CI Foreign Scope Customer Record", "foreign-ci-profile@example.test"],
-    ["CI-ACT-04", "CI Staff Rejection Customer Record", "admin@aghbari.ye"],
-    ["CI-ACT-05", "CI Expired Customer Record", "expired-client@example.test"],
-    ["CI-ACT-06", "CI Revoked Customer Record", "revoked-client@example.test"],
-    ["CI-ACT-07", "CI Customer Manager Activation Record", "customer-manager-activation@example.test"],
-    ["CI-ACT-08", "CI Activation Replacement Audit Record", "activation-replacement@example.test"],
+    ["CI-ACT-01", "CI Activation Customer Record", "archive-504dffeda78e@example.invalid"],
+    ["CI-ACT-02", "CI Unconfirmed Customer Record", "archive-012e2d95935e@example.invalid"],
+    ["CI-ACT-03", "CI Foreign Scope Customer Record", "archive-fa48c283c2ac@example.invalid"],
+    ["CI-ACT-04", "CI Staff Rejection Customer Record", "archive-4a29d8d87a0f@example.invalid"],
+    ["CI-ACT-05", "CI Expired Customer Record", "archive-6d7563c4295c@example.invalid"],
+    ["CI-ACT-06", "CI Revoked Customer Record", "archive-203d0365759c@example.invalid"],
+    ["CI-ACT-07", "CI Customer Manager Activation Record", "archive-b7522533e6b8@example.invalid"],
+    ["CI-ACT-08", "CI Activation Replacement Audit Record", "archive-0ea7c4d53737@example.invalid"],
   ];
   for (const [code, businessName, email] of activationCodes) {
     await db.unsafe(
@@ -8377,7 +8377,7 @@ async function main() {
   const customerManagerActivationCustomer = (await db.unsafe("select id from public.customers where organization_id=$1 and customer_code='CI-ACT-07'", [organizationId]))[0].id;
   const activationReplacementCustomer = (await db.unsafe("select id from public.customers where organization_id=$1 and customer_code='CI-ACT-08'", [organizationId]))[0].id;
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("reset role");
   // Exercise token generation, storage and acceptance with pgcrypto outside public, as in Supabase projects.
   const pgcryptoBeforeRow = (await db.unsafe(
@@ -8402,28 +8402,28 @@ async function main() {
     assert.equal(typeof result[0].result.token, "string");
     return result[0].result;
   };
-  const validInvitation = await createActivationInvite(activationCustomer, "activation-client@example.test");
-  const unconfirmedInvitation = await createActivationInvite(unconfirmedCustomer, "unconfirmed-client@example.test");
-  const foreignScopeInvitation = await createActivationInvite(foreignScopeCustomer, "foreign-ci-profile@example.test");
-  const staffRejectInvitation = await createActivationInvite(staffRejectCustomer, "admin@aghbari.ye");
-  const expiredInvitation = await createActivationInvite(expiredCustomer, "expired-client@example.test");
-  const revokedInvitation = await createActivationInvite(revokedCustomer, "revoked-client@example.test");
+  const validInvitation = await createActivationInvite(activationCustomer, "archive-504dffeda78e@example.invalid");
+  const unconfirmedInvitation = await createActivationInvite(unconfirmedCustomer, "archive-012e2d95935e@example.invalid");
+  const foreignScopeInvitation = await createActivationInvite(foreignScopeCustomer, "archive-fa48c283c2ac@example.invalid");
+  const staffRejectInvitation = await createActivationInvite(staffRejectCustomer, "archive-4a29d8d87a0f@example.invalid");
+  const expiredInvitation = await createActivationInvite(expiredCustomer, "archive-6d7563c4295c@example.invalid");
+  const revokedInvitation = await createActivationInvite(revokedCustomer, "archive-203d0365759c@example.invalid");
   const revokedResult = await db.unsafe("select public.revoke_customer_activation_invitation($1::uuid) as revoked", [revokedInvitation.invitation_id]);
   assert.equal(revokedResult[0].revoked, true, "staff can revoke a pending tenant-scoped activation invitation");
   await db.unsafe("reset role");
 
   // Replacing an outstanding activation link is itself a revocation and must leave an auditable actor/reason.
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   const supersededInvitation = await createActivationInvite(
-    activationReplacementCustomer, "activation-replacement@example.test",
+    activationReplacementCustomer, "archive-0ea7c4d53737@example.invalid",
   );
   await db.unsafe("reset role");
   // A different authorized operator replaces the prior link; the revocation audit must identify this actor.
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   const replacementInvitation = await createActivationInvite(
-    activationReplacementCustomer, "activation-replacement@example.test",
+    activationReplacementCustomer, "archive-0ea7c4d53737@example.invalid",
   );
   assert.notEqual(supersededInvitation.invitation_id, replacementInvitation.invitation_id,
     "replacing an activation link creates a new one-time invitation");
@@ -8477,12 +8477,12 @@ async function main() {
   assert.notEqual(tokenHashRow.token_hash, validInvitation.token, "raw bearer token is not stored in the token_hash column");
   await db.unsafe("update public.customer_activation_invitations set expires_at=now()-interval '1 minute' where id=$1", [expiredInvitation.invitation_id]);
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("activation role cannot directly SELECT invitation storage",
     () => db.unsafe("select id from public.customer_activation_invitations"), /permission denied/i);
   await expectFailure("activation role cannot directly INSERT invitation rows",
-    () => db.unsafe("insert into public.customer_activation_invitations(organization_id,customer_id,invited_email,token_hash,expires_at) values('a0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','x@example.test',repeat('a',64),now()+interval '1 hour')"), /permission denied/i);
+    () => db.unsafe("insert into public.customer_activation_invitations(organization_id,customer_id,invited_email,token_hash,expires_at) values('a0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','archive-78a6fcee8d35@example.invalid',repeat('a',64),now()+interval '1 hour')"), /permission denied/i);
   await expectFailure("activation role cannot directly UPDATE invitation rows",
     () => db.unsafe("update public.customer_activation_invitations set status='revoked'"), /permission denied/i);
   await expectFailure("activation role cannot directly DELETE invitation rows",
@@ -8491,14 +8491,14 @@ async function main() {
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", [staffRejectInvitation.token]),
     /دعوة تفعيل العميل لا تمنح|42501|staff|customer/i);
   await expectFailure("staff cannot create an activation invitation for a different organization",
-    () => db.unsafe("select public.create_customer_activation_invitation($1::uuid,$2::text,$3::integer)", [foreignOrganizationCustomer, "cross@example.test", 72]),
+    () => db.unsafe("select public.create_customer_activation_invitation($1::uuid,$2::text,$3::integer)", [foreignOrganizationCustomer, "archive-8880a93b6e23@example.invalid", 72]),
     /سجل العميل غير موجود ضمن المؤسسة الحالية|42501/i);
 
   await db.unsafe("reset role");
   // Use a customer_manager-only profile to prove this capability is independent of broad staff access.
   await db.unsafe("delete from public.user_roles where profile_id=$1", [operationsStaffProfileId]);
   await db.unsafe("insert into public.user_roles(profile_id,role) values($1,'customer_manager')", [operationsStaffProfileId]);
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   const customerManagerTenantScope = (await db.unsafe("select public.get_current_tenant_context() as result"))[0].result;
   assert.equal(customerManagerTenantScope.is_staff, false, "customer_manager must not inherit broad staff access");
@@ -8516,7 +8516,7 @@ async function main() {
 
   const customerManagerInvitation = (await db.unsafe(
     "select public.create_customer_activation_invitation($1::uuid,$2::text,$3::integer) as result",
-    [customerManagerActivationCustomer, "customer-manager-activation@example.test", 72],
+    [customerManagerActivationCustomer, "archive-b7522533e6b8@example.invalid", 72],
   ))[0].result;
   assert.equal(customerManagerInvitation.customer_id, customerManagerActivationCustomer,
     "customer_manager can create a tenant-scoped activation invitation");
@@ -8556,7 +8556,7 @@ async function main() {
   await expectFailure("anon cannot directly SELECT invitation storage",
     () => db.unsafe("select id from public.customer_activation_invitations"), /permission denied/i);
   await expectFailure("anon cannot directly INSERT invitation rows",
-    () => db.unsafe("insert into public.customer_activation_invitations(organization_id,customer_id,invited_email,token_hash,expires_at) values('a0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','anon@example.test',repeat('b',64),now()+interval '1 hour')"), /permission denied/i);
+    () => db.unsafe("insert into public.customer_activation_invitations(organization_id,customer_id,invited_email,token_hash,expires_at) values('a0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','archive-adfb5838667f@example.invalid',repeat('b',64),now()+interval '1 hour')"), /permission denied/i);
   await expectFailure("anon cannot directly UPDATE invitation rows",
     () => db.unsafe("update public.customer_activation_invitations set status='revoked'"), /permission denied/i);
   await expectFailure("anon cannot directly DELETE invitation rows",
@@ -8570,7 +8570,7 @@ async function main() {
   assert.ok(createdAudit.filter(row => row.action === "customer_activation_invitation.created").length >= 5,
     "creation of each invitation is audited");
 
-  await setIdentity(activationAuthId, "activation-client@example.test");
+  await setIdentity(activationAuthId, "archive-504dffeda78e@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("activation rejects an incorrect bearer token",
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", ["c".repeat(64)]),
@@ -8591,28 +8591,28 @@ async function main() {
   assert.equal(acceptedState[0].status, "accepted");
   assert.equal(acceptedState[0].accepted_by_profile_id, activationProfileId);
 
-  await setIdentity(unconfirmedAuthId, "unconfirmed-client@example.test");
+  await setIdentity(unconfirmedAuthId, "archive-012e2d95935e@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("unconfirmed Auth user row cannot accept an invitation regardless of JWT email",
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", [unconfirmedInvitation.token]),
     /أكّد البريد الإلكتروني|42501/i);
   await db.unsafe("reset role");
 
-  await setIdentity(mismatchAuthId, "unconfirmed-client@example.test");
+  await setIdentity(mismatchAuthId, "archive-012e2d95935e@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("verified Auth email mismatch is rejected",
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", [unconfirmedInvitation.token]),
     /بالبريد الإلكتروني المسجل في الدعوة|بريد الجلسة|42501/i);
   await db.unsafe("reset role");
 
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("customer from another organization cannot accept tenant-scoped invitation",
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", [foreignScopeInvitation.token]),
     /لا تخص مؤسسة|42501/i);
   await db.unsafe("reset role");
 
-  await setIdentity(expiredAuthId, "expired-client@example.test");
+  await setIdentity(expiredAuthId, "archive-6d7563c4295c@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("expired invitation token is rejected",
     () => db.unsafe("select public.accept_customer_activation_invitation($1::text)", [expiredInvitation.token]),

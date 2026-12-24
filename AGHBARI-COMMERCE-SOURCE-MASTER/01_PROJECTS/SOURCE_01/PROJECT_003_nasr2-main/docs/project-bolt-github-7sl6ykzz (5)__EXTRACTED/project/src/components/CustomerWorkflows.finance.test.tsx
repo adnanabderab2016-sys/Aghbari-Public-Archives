@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => ({
     user: {
       id: "auth-user-accountant",
       profileId: "profile-accountant",
-      email: "accountant@example.test",
+      email: "archive-3b34672b1072@example.invalid",
       name: "محاسب اختبار",
       roles: ["accountant"],
       isStaff: true,

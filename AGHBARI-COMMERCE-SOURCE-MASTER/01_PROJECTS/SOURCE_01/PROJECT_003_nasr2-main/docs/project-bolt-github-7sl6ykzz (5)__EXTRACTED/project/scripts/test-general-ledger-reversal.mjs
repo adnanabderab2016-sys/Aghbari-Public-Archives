@@ -45,7 +45,7 @@ export async function runGeneralLedgerReversalAcceptance({
     }
   }
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
 
   const suffix = randomUUID().replaceAll("-", "").slice(-10).toUpperCase();
@@ -160,7 +160,7 @@ export async function runGeneralLedgerReversalAcceptance({
     "insert into public.user_roles(profile_id,role) values($1,'admin') on conflict(profile_id,role) do nothing",
     [foreignProfileId],
   );
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "foreign-organization administrator cannot reverse another tenant journal",
@@ -179,7 +179,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   await db.unsafe("reset role");
-  await setIdentity(customerAuthUserId, "ci-customer-one@example.test");
+  await setIdentity(customerAuthUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary customer cannot reverse a posted journal",
@@ -188,7 +188,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "a linked reversal draft cannot be voided before explicit posting",
@@ -244,8 +244,8 @@ export async function runGeneralLedgerReversalAcceptance({
   const b = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
   try {
     await Promise.all([
-      setIdentityOn(a, staffAuthUserId, "admin@aghbari.ye"),
-      setIdentityOn(b, staffAuthUserId, "admin@aghbari.ye"),
+      setIdentityOn(a, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid"),
+      setIdentityOn(b, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid"),
     ]);
     const attempts = await Promise.all([
       reverse(a, concurrentOriginal.id, concurrentReason, concurrentKey),
@@ -270,8 +270,8 @@ export async function runGeneralLedgerReversalAcceptance({
   const d = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
   try {
     await Promise.all([
-      setIdentityOn(c, staffAuthUserId, "admin@aghbari.ye"),
-      setIdentityOn(d, staffAuthUserId, "admin@aghbari.ye"),
+      setIdentityOn(c, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid"),
+      setIdentityOn(d, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid"),
     ]);
     const competing = await Promise.allSettled([
       reverse(c, competingOriginal.id, "First authorized competing reversal request", randomUUID()),

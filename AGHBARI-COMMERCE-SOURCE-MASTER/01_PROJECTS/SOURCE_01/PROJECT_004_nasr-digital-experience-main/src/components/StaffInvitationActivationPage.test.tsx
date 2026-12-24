@@ -20,7 +20,7 @@ describe("staff invitation activation", () => {
       user: {
         id: "auth-user",
         profileId: "profile-id",
-        email: "worker@example.invalid",
+        email: "archive-3f5e2b94005b@example.invalid",
         name: "موظف",
         roles: [],
         isStaff: false,
@@ -34,7 +34,7 @@ describe("staff invitation activation", () => {
     vi.mocked(acceptOrganizationStaffInvitation).mockResolvedValue({
       invitation_id: "11111111-1111-4111-8111-111111111111",
       profile_id: "22222222-2222-4222-8222-222222222222",
-      email: "worker@example.invalid",
+      email: "archive-3f5e2b94005b@example.invalid",
       role: "staff",
       replayed: false,
     });
@@ -56,7 +56,7 @@ describe("staff invitation activation", () => {
       user: {
         id: "other-auth-user",
         profileId: "other-profile",
-        email: "other@example.invalid",
+        email: "archive-f9f8e80f54bb@example.invalid",
         name: "مستخدم آخر",
         roles: ["customer"],
         isStaff: false,

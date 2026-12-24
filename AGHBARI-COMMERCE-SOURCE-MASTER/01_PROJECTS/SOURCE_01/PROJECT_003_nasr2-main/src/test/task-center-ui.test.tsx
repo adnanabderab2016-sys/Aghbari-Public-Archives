@@ -70,7 +70,7 @@ function setUser(roles: string[]) {
     user: {
       id: "auth-user",
       profileId: "profile-current",
-      email: "staff@example.test",
+      email: "archive-ea7155153491@example.invalid",
       name: "موظف اختبار",
       roles,
       isStaff: true,
@@ -223,8 +223,8 @@ describe("TaskCenter role-boundary and print integration", () => {
   it("keeps role-compatible assignment when creating a manual task", async () => {
     setUser(["manager"]);
     mocks.fetchOperationalTaskAssignees.mockResolvedValue([
-      { profile_id: "profile-sales", full_name: "موظف مبيعات", email: "sales@example.test", roles: ["sales", "staff"] },
-      { profile_id: "profile-accountant", full_name: "محاسب", email: "accountant@example.test", roles: ["accountant"] },
+      { profile_id: "profile-sales", full_name: "موظف مبيعات", email: "archive-f0f2d2d6d11b@example.invalid", roles: ["sales", "staff"] },
+      { profile_id: "profile-accountant", full_name: "محاسب", email: "archive-3b34672b1072@example.invalid", roles: ["accountant"] },
     ]);
     const onNotice = vi.fn();
     render(<TaskCenter onNotice={onNotice} />);
@@ -243,8 +243,8 @@ describe("TaskCenter role-boundary and print integration", () => {
 
     fireEvent.change(roleSelect, { target: { value: "accountant" } });
     expect(assigneeSelect.value).toBe("");
-    expect(within(assigneeSelect).queryByRole("option", { name: "موظف مبيعات — sales@example.test" })).not.toBeInTheDocument();
-    expect(within(assigneeSelect).getByRole("option", { name: "محاسب — accountant@example.test" })).toBeInTheDocument();
+    expect(within(assigneeSelect).queryByRole("option", { name: "موظف مبيعات — archive-f0f2d2d6d11b@example.invalid" })).not.toBeInTheDocument();
+    expect(within(assigneeSelect).getByRole("option", { name: "محاسب — archive-3b34672b1072@example.invalid" })).toBeInTheDocument();
 
     fireEvent.change(assigneeSelect, { target: { value: "profile-accountant" } });
     const manualTaskForm = screen.getByRole("button", { name: "حفظ المهمة" }).closest("form");

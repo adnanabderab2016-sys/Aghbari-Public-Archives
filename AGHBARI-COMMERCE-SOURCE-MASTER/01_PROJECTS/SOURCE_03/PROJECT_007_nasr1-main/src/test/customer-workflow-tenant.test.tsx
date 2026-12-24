@@ -306,7 +306,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -339,7 +339,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves customer-tier prices on the reorder route without selecting base_price", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/reorder");
@@ -365,7 +365,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves the barcode result price through the server helper", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/barcode");
@@ -394,7 +394,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves assistant catalog search prices through the server helper", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/assistant");
@@ -424,7 +424,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("does not render a numeric zero when quote prices are explicitly hidden", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     mocks.fetchResolvedProductPrices.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, null])));
@@ -435,7 +435,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("does not render a numeric zero when reorder-template prices are hidden", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     mocks.fetchResolvedProductPrices.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, null])));
@@ -448,7 +448,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("does not render a numeric zero when barcode lookup resolves a hidden price", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     mocks.fetchResolvedProductPrices.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, null])));
@@ -470,7 +470,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("does not render a numeric zero when assistant catalog results hide prices", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     mocks.fetchResolvedProductPrices.mockImplementation(async (ids: string[]) => new Map(ids.map((id) => [id, null])));
@@ -494,7 +494,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -512,7 +512,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-staff@example.test",
+      email: "archive-0464bd82622d@example.invalid",
       name: "CI Staff",
       roles: ["staff"],
       isStaff: true,
@@ -557,7 +557,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-staff@example.test",
+      email: "archive-0464bd82622d@example.invalid",
       name: "CI Staff",
       roles: ["staff"],
       isStaff: true,
@@ -621,7 +621,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -712,7 +712,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -783,7 +783,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -857,7 +857,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -926,7 +926,7 @@ describe("customer quote workspace tenant boundary", () => {
     const invoiceBId = "5c333333-3333-4333-8333-333333333333";
     const orderId = "5c444444-4444-4444-8444-444444444444";
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     mocks.getSession.mockResolvedValue({
@@ -1043,7 +1043,7 @@ describe("customer quote workspace tenant boundary", () => {
     async (exportLabel) => {
     const invoiceId = "5b222222-2222-4222-8222-222222222222";
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     mocks.responses = {
@@ -1117,7 +1117,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1211,7 +1211,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1302,7 +1302,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1331,7 +1331,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1351,7 +1351,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1394,7 +1394,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("clears the APP_ONLY statement projection when the source changes before PDF download", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     let sourceReads = 0;
@@ -1452,7 +1452,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("renders and prints a source-routed ONYX statement as separate customer currency ledgers", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     const sourceAsOf = new Date(Date.now() - 2 * 60_000).toISOString();
@@ -1563,7 +1563,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1605,7 +1605,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1672,7 +1672,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1712,7 +1712,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1822,7 +1822,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -1912,7 +1912,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("blocks ERP statement printing when the displayed snapshot is one microsecond older than the current binding", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     const sourceAsOf = new Date(Date.now() - 2 * 60_000).toISOString().replace(/Z$/, "001Z");
@@ -1985,7 +1985,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("refreshes the customer statement after returning to the foreground and supports explicit refresh", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     const externalAsOf = new Date(Date.now() - 2 * 60_000).toISOString();
@@ -2091,7 +2091,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("refreshes customer invoices after returning to the foreground and drops the APP_ONLY list on source cutover", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     const invoiceId = "a1111111-1111-4111-8111-111111111111";
@@ -2132,7 +2132,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("refreshes customer payments after returning to the foreground and drops the APP_ONLY ledger on source cutover", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer", roles: ["customer"], isStaff: false,
     };
     let sourceReads = 0;

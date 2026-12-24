@@ -29,7 +29,7 @@ vi.mock('@/lib/useFetch', () => ({
 }));
 
 vi.mock('@/lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'user1', profileId: 'profile1', email: 'test@example.test', name: 'موظف', roles: ['staff'], isStaff: true } }),
+  useAuth: () => ({ user: { id: 'user1', profileId: 'profile1', email: 'archive-dc582314dadc@example.invalid', name: 'موظف', roles: ['staff'], isStaff: true } }),
 }));
 
 const warehouseA = '10000000-0000-4000-8000-000000000001';

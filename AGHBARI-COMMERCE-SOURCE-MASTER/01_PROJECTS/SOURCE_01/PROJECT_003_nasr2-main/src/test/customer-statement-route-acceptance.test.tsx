@@ -66,7 +66,7 @@ vi.mock("@/lib/api", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "statement-customer@example.test",
+  email: "archive-5d96acb93d97@example.invalid",
   name: "عميل كشف الحساب",
   roles: ["customer"],
   isStaff: false,

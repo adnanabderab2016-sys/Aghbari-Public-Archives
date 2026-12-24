@@ -731,8 +731,8 @@ describe("decision outcome assignable staff directory", () => {
   it("loads only active assignable roles from the existing tenant-scoped RPC", async () => {
     rpc.mockResolvedValue({
       data: [
-        { profile_id: "33333333-3333-4333-8333-333333333333", full_name: "مسؤول المخزون", email: "stock@example.test", roles: ["warehouse", "staff"] },
-        { profile_id: "44444444-4444-4444-8444-444444444444", full_name: "عميل", email: "customer@example.test", roles: ["customer"] },
+        { profile_id: "33333333-3333-4333-8333-333333333333", full_name: "مسؤول المخزون", email: "archive-098197d966c2@example.invalid", roles: ["warehouse", "staff"] },
+        { profile_id: "44444444-4444-4444-8444-444444444444", full_name: "عميل", email: "archive-06c3645baad7@example.invalid", roles: ["customer"] },
       ],
       error: null,
     });
@@ -743,7 +743,7 @@ describe("decision outcome assignable staff directory", () => {
       items: [{
         profileId: "33333333-3333-4333-8333-333333333333",
         fullName: "مسؤول المخزون",
-        email: "stock@example.test",
+        email: "archive-098197d966c2@example.invalid",
         roles: ["staff", "warehouse"],
       }],
     });

@@ -40,7 +40,7 @@ function makeSession(id: string, displayName: string, current: boolean) {
     session_id: id,
     profile_id: current ? 'admin-profile' : 'staff-profile',
     display_name: displayName,
-    email: current ? 'admin@example.test' : 'staff@example.test',
+    email: current ? 'archive-a5f52d14c3fc@example.invalid' : 'archive-ea7155153491@example.invalid',
     created_at: '2026-10-20T10:00:00.000Z',
     last_activity_at: '2026-10-23T10:15:00.000Z',
     expires_at: null,
@@ -70,7 +70,7 @@ describe('central device and session management', () => {
   const authSession = {
     access_token: accessToken(),
     expires_at: 1893456000,
-    user: { email: 'admin@example.test' },
+    user: { email: 'archive-a5f52d14c3fc@example.invalid' },
   };
 
   async function resolveDeviceManagementRpc(name: string, args?: Record<string, unknown>) {
@@ -168,7 +168,7 @@ describe('central device and session management', () => {
       {
         ...makeSession(OTHER_SESSION_ID, 'جهاز المدير الثاني', false),
         profile_id: 'admin-profile',
-        email: 'admin@example.test',
+        email: 'archive-a5f52d14c3fc@example.invalid',
       },
     ];
     mockDeviceManagementRpc(async (name: string) => {
@@ -600,7 +600,7 @@ describe('central device and session management', () => {
     });
 
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
-    expect(host?.textContent).toContain('admin@example.test');
+    expect(host?.textContent).toContain('archive-a5f52d14c3fc@example.invalid');
 
     await act(async () => {
       finishSignOut?.({ error: null });
@@ -610,7 +610,7 @@ describe('central device and session management', () => {
     expect(mocks.signOut).toHaveBeenCalledTimes(1);
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: 'local' });
     expect(mocks.onNotice).toHaveBeenCalledTimes(1);
-    expect(host?.textContent).not.toContain('admin@example.test');
+    expect(host?.textContent).not.toContain('archive-a5f52d14c3fc@example.invalid');
     expect(button?.disabled).toBe(true);
   });
 
@@ -636,7 +636,7 @@ describe('central device and session management', () => {
     expect(host?.querySelector('[role="alert"]')?.textContent).toContain(
       'تعذر تسجيل الخروج من هذا الجهاز',
     );
-    expect(host?.textContent).toContain('admin@example.test');
+    expect(host?.textContent).toContain('archive-a5f52d14c3fc@example.invalid');
     expect(onNotice).not.toHaveBeenCalled();
     expect(button?.disabled).toBe(false);
 
@@ -649,7 +649,7 @@ describe('central device and session management', () => {
     expect(mocks.signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
     expect(onNotice).toHaveBeenCalledTimes(1);
     expect(onNotice).toHaveBeenCalledWith('تم تسجيل الخروج من هذا الجهاز.');
-    expect(host?.textContent).not.toContain('admin@example.test');
+    expect(host?.textContent).not.toContain('archive-a5f52d14c3fc@example.invalid');
     expect(button?.disabled).toBe(true);
   });
 

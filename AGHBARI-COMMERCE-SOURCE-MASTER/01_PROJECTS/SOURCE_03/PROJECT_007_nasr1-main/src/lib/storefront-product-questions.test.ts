@@ -38,7 +38,7 @@ describe("storefront product questions contract", () => {
         organization_id: "private-tenant",
         customer_id: "private-customer",
         profile_id: "private-profile",
-        email: "secret@example.invalid",
+        email: "archive-ceecf6b4e415@example.invalid",
         order_id: "private-order",
       }],
     });

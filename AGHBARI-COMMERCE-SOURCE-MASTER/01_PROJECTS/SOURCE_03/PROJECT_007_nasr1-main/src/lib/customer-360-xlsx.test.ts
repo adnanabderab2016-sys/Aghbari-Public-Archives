@@ -261,8 +261,8 @@ describe("staff customer 360 XLSX export", () => {
     const source = sample();
     source.customer.id = "99999999-8888-4777-8666-555555555555";
     source.customer.contact_name = "اسم جهة الاتصال الخاص";
-    source.customer.phone = "+967700000000";
-    source.customer.email = "private-contact@example.invalid";
+    source.customer.phone = "+967707029357";
+    source.customer.email = "archive-b5dd548f8c32@example.invalid";
 
     const input = interaction();
     const document = projectStaffCustomer360PrintDocument(source, [input]);
@@ -287,8 +287,8 @@ describe("staff customer 360 XLSX export", () => {
       input.id,
       input.follow_up_task_id,
       "اسم جهة الاتصال الخاص",
-      "+967700000000",
-      "private-contact@example.invalid",
+      "+967707029357",
+      "archive-b5dd548f8c32@example.invalid",
     ]) {
       expect(serialized).not.toContain(privateValue);
     }

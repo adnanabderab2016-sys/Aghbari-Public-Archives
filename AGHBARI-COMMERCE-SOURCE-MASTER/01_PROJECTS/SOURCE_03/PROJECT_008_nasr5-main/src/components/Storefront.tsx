@@ -215,7 +215,7 @@ export function Storefront({ onExit }: { onExit: () => void }) {
           <div className="sf-footer-brand"><Activity size={20} /> <strong>{(settings?.store_name as string) ?? 'الأغبري'}</strong></div>
           <button className="sf-footer-info sf-footer-link" onClick={() => navigate('track')}><ClipboardList size={15} /> تتبع طلبك</button>
           <div className="sf-footer-info"><Phone size={15} /> {(settings?.store_phone as string) ?? '+967-1-234-567'}</div>
-          <div className="sf-footer-info"><Mail size={15} /> {(settings?.store_email as string) ?? 'info@aghbari.ye'}</div>
+          <div className="sf-footer-info"><Mail size={15} /> {(settings?.store_email as string) ?? 'archive-566ab267972f@example.invalid'}</div>
           <div className="sf-footer-info"><MapPin size={15} /> {(settings?.store_address as string) ?? 'صنعاء، اليمن'}</div>
         </div>
       </footer>

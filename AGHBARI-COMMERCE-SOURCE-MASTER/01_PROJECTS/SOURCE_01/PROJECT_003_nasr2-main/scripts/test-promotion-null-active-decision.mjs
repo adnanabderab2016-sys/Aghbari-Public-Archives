@@ -7,7 +7,7 @@ if (!connectionString) throw new Error("TEST_DATABASE_URL is required; use only 
 
 const db = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
 const adminAuthUserId = "33333333-3333-4333-8333-333333333333";
-const adminEmail = "admin@aghbari.ye";
+const adminEmail = "archive-4a29d8d87a0f@example.invalid";
 const productId = "a1000000-0000-0000-0000-000000000001";
 const sessionId = randomUUID();
 

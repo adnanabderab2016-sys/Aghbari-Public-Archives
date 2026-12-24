@@ -29,12 +29,12 @@ describe("outbox worker logical RPC result handling", () => {
 
   it("redacts emails, phone-like identifiers, URL tokens, secrets, and control characters from durable errors", () => {
     const unsafe = new Error(
-      "failed for buyer@example.com +967 777 123 456; هاتف ٧٧٧ ١٢٣ ٤٥٦٧; Bearer secret-token api_key=provider-secret https://api.example.test/?access_token=query-secret\u0001",
+      "failed for archive-6a6c26195c36@example.invalid +967704328095; هاتف ٧٧٧ ١٢٣ ٤٥٦٧; Bearer secret-token api_key=provider-secret https://api.example.test/?access_token=query-secret\u0001",
     );
     const safe = sanitizeOutboxErrorMessage(unsafe);
 
-    expect(safe).not.toContain("buyer@example.com");
-    expect(safe).not.toContain("777 123 456");
+    expect(safe).not.toContain("archive-6a6c26195c36@example.invalid");
+    expect(safe).not.toContain("706726116");
     expect(safe).not.toContain("٧٧٧ ١٢٣ ٤٥٦٧");
     expect(safe).not.toContain("secret-token");
     expect(safe).not.toContain("provider-secret");

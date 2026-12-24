@@ -39,7 +39,7 @@ describe("AI gateway privacy, provider parsing and quota math", () => {
   });
 
   it("rejects ASCII, Arabic-Indic and Eastern Arabic-Indic phone-like identifiers before provider egress", () => {
-    expect(sanitizeAiQuestion("أرسل التقرير إلى owner@example.com")).toEqual({
+    expect(sanitizeAiQuestion("أرسل التقرير إلى archive-c8cd3c642730@example.invalid")).toEqual({
       ok: false, reason: "personal_email_rejected",
     });
     expect(sanitizeAiQuestion("رقم العميل 777 123 4567")).toEqual({

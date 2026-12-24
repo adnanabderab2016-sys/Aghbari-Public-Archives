@@ -49,7 +49,7 @@ async function main() {
   const productId = "a1000000-0000-0000-0000-000000000001";
 
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Return Manager','ci-return-manager@example.test',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Return Manager','archive-a045c248afaf@example.invalid',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
     [managerProfileId,managerAuthId,organizationId],
   );
   await db.unsafe(
@@ -57,7 +57,7 @@ async function main() {
     [managerProfileId],
   );
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Return Accountant','ci-accountant@example.test',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Return Accountant','archive-9320fa42e108@example.invalid',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
     [accountantProfileId,accountantAuthId,organizationId],
   );
   await db.unsafe(
@@ -202,7 +202,7 @@ async function main() {
   const revenueAccountId = revenueAccountRows[0].id;
 
   await db.unsafe("reset role");
-  await setIdentity(customerOneAuthId,"ci-customer-one@example.test");
+  await setIdentity(customerOneAuthId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
 
   const firstRequestRaw = await db.unsafe(
@@ -272,7 +272,7 @@ async function main() {
   assert.equal(otherRows.length,1,"the request owner can read its own request");
   await db.unsafe("reset role");
 
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const queueRaw = await db.unsafe("select public.list_customer_return_review_queue(50) as result");
   const queue = asJson(queueRaw[0].result);
@@ -301,7 +301,7 @@ async function main() {
   assert.equal(reviewAudit[0].new_status,"approved");
 
   // The approved request moves through a real, idempotent receiving event. Only saleable units affect stock.
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const warehouseRows = await db.unsafe(
     "select id from public.warehouses where organization_id=$1 and is_active order by (id='d0000000-0000-0000-0000-000000000001'::uuid) desc,id limit 1",
@@ -379,7 +379,7 @@ async function main() {
     await concurrentDb.unsafe("select set_config('request.jwt.claims',$1,false)", [
       JSON.stringify({
         sub: managerAuthId,
-        email: "ci-return-manager@example.test",
+        email: "archive-a045c248afaf@example.invalid",
         email_confirmed_at: new Date().toISOString(),
         role: "authenticated",
         session_id: managerAuthId,
@@ -505,7 +505,7 @@ async function main() {
   await db.unsafe("reset role");
 
   // Finance authorization, source-derived credit calculation, replay, balanced journal posting and statement balance.
-  await setIdentity(customerTwoAuthId,"ci-customer-two@example.test");
+  await setIdentity(customerTwoAuthId,"archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary customers cannot execute the administrative physical-receipt RPC",
@@ -542,7 +542,7 @@ async function main() {
   );
   await db.unsafe("reset role");
 
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const creditQueueRaw = await db.unsafe("select public.fetch_customer_return_credit_memo_queue(50) as result");
   const creditQueue = asJson(creditQueueRaw[0].result);
@@ -610,7 +610,7 @@ async function main() {
   assert.equal(replayCredit.replayed,true,"credit memo retry is marked as replay");
 
   await db.unsafe("reset role");
-  await setIdentity(customerTwoAuthId,"ci-customer-two@example.test");
+  await setIdentity(customerTwoAuthId,"archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("non-finance user cannot retrieve a credit memo print source",
     () => db.unsafe("select public.get_customer_return_credit_memo_pdf($1::uuid)",[preparedCredit.credit_memo_id]),
@@ -619,7 +619,7 @@ async function main() {
     () => db.unsafe("select public.get_finance_document_print_options($1::integer,$2::integer)",[500,1]),
     /finance permission required to list printable customer documents/i);
   await db.unsafe("reset role");
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
 
   const beforeStatementRaw = await db.unsafe(
@@ -733,7 +733,7 @@ async function main() {
     "posting the source credit reduces the full-ledger outstanding total by exactly the source amount");
 
   await db.unsafe("reset role");
-  await setIdentity(accountantAuthId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   const accountantOptionsRaw = await db.unsafe("select public.get_finance_document_print_options(500) as result");
   const accountantOptions = asJson(accountantOptionsRaw[0].result);
@@ -775,7 +775,7 @@ async function main() {
   assert.equal(Number(journalTotals[0].debit),125);
   assert.equal(Number(journalTotals[0].credit),125,"the posted credit memo journal must balance exactly");
 
-  await setIdentity(customerOneAuthId,"ci-customer-one@example.test");
+  await setIdentity(customerOneAuthId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const statementRaw = await db.unsafe("select public.get_customer_account_statement() as result");
   const customerStatement = asJson(statementRaw[0].result);
@@ -788,7 +788,7 @@ async function main() {
   assert.ok(Number(statementYER.credited) >= 125,"customer statement summary includes the posted credit amount");
   await db.unsafe("reset role");
 
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const agingRaw = await db.unsafe("select public.fetch_staff_receivables_aging(500,0) as result");
   const aging = asJson(agingRaw[0].result);
@@ -798,7 +798,7 @@ async function main() {
   assert.equal(Number(agedSourceInvoice.outstanding_amount),375,"receivable aging is reduced by the posted credit");
   await db.unsafe("reset role");
 
-  await setIdentity(customerTwoAuthId,"ci-customer-two@example.test");
+  await setIdentity(customerTwoAuthId,"archive-0b6eb3728192@example.invalid");
   await db.unsafe("set role authenticated");
   const secondRequestRaw = await db.unsafe(
     "select public.request_customer_return($1::uuid,$2::jsonb,$3::text,$4::text,$5::text) as result",
@@ -807,7 +807,7 @@ async function main() {
   const secondRequest = asJson(secondRequestRaw[0].result);
   await db.unsafe("reset role");
 
-  await setIdentity(customerOneAuthId,"ci-customer-one@example.test");
+  await setIdentity(customerOneAuthId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   const hiddenForeignRows = await db.unsafe(
     "select id from public.customer_return_requests where id=$1",
@@ -816,7 +816,7 @@ async function main() {
   assert.equal(hiddenForeignRows.length,0,"customer cannot read another customer's return request");
   await db.unsafe("reset role");
 
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const rejectedRaw = await db.unsafe(
     "select public.review_customer_return_request($1::uuid,'rejected',$2::text) as result",
@@ -826,7 +826,7 @@ async function main() {
   assert.equal(rejected.status,"rejected");
   await db.unsafe("reset role");
 
-  await setIdentity(accountantAuthId,"ci-accountant@example.test");
+  await setIdentity(accountantAuthId,"archive-9320fa42e108@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "accountants without manager/admin role cannot list returns for review",
@@ -862,14 +862,14 @@ async function main() {
     [firstRequest.request_id],
   ))[0].count;
 
-  await setIdentity(customerOneAuthId,"ci-customer-one@example.test");
+  await setIdentity(customerOneAuthId,"archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure("customer cannot reverse a finance credit memo",
     () => db.unsafe("select public.reverse_customer_return_credit_memo($1::uuid,$2::text,$3::uuid)",
       [preparedCredit.credit_memo_id,"Customer attempts reversal",randomUUID()]),
     /finance permission required to reverse/i);
   await db.unsafe("reset role");
-  await setIdentity(managerAuthId,"ci-return-manager@example.test");
+  await setIdentity(managerAuthId,"archive-a045c248afaf@example.invalid");
   await db.unsafe("set role authenticated");
   const reason="Approved correction of the source-linked return credit.";
   const key=randomUUID();
@@ -880,7 +880,7 @@ async function main() {
     await racer.unsafe("insert into auth.sessions(id,user_id,created_at,updated_at,refreshed_at,not_after,user_agent,ip) values($1,$1,now(),now(),now(),null,'CI return reversal race session','127.0.0.1'::inet) on conflict(id) do update set user_id=excluded.user_id,updated_at=now(),refreshed_at=now(),not_after=null", [managerAuthId]);
     await racer.unsafe("select set_config('request.jwt.claim.sub',$1,false)",[managerAuthId]);
     await racer.unsafe("select set_config('request.jwt.claims',$1,false)",[
-      JSON.stringify({sub:managerAuthId,email:"ci-return-manager@example.test",email_confirmed_at:new Date().toISOString(),role:"authenticated",session_id:managerAuthId}),
+      JSON.stringify({sub:managerAuthId,email:"archive-a045c248afaf@example.invalid",email_confirmed_at:new Date().toISOString(),role:"authenticated",session_id:managerAuthId}),
     ]);
     await racer.unsafe("set role authenticated");
     results=await Promise.all([

@@ -67,8 +67,8 @@ describe("safe Onyx snapshot row preview", () => {
         customer_code: "C-002",
         business_name: "مؤسسة تجارية",
         contact_name: "مسؤول المشتريات",
-        phone: "777000000",
-        email: "buyer@example.test",
+        phone: "703463998",
+        email: "archive-f979a1713bf6@example.invalid",
         address: "صنعاء",
         source_customer_tier: "vip",
         tier: "wholesale",
@@ -79,7 +79,7 @@ describe("safe Onyx snapshot row preview", () => {
 
     expect(preview.matchingCode).toBe("C-001");
     expect(preview.title).toBe("مؤسسة تجارية");
-    expect(preview.facts).toContainEqual({ label: "الهاتف", value: "777000000" });
+    expect(preview.facts).toContainEqual({ label: "الهاتف", value: "703463998" });
     expect(JSON.stringify(preview)).not.toContain("vip");
     expect(JSON.stringify(preview)).not.toContain("wholesale");
     expect(JSON.stringify(preview)).not.toContain("50000");
@@ -149,8 +149,8 @@ describe("safe Onyx snapshot row preview", () => {
         supplier_code: "SUP-OTHER",
         supplier_name: "مورد مواد غذائية",
         contact_name: "مسؤول التوريد",
-        phone: "777000000",
-        email: "supplier@example.test",
+        phone: "703463998",
+        email: "archive-2de7f9ac751f@example.invalid",
         address: "صنعاء",
         supplier_status: "inactive",
         tax_number: "SECRET-TAX",
@@ -161,7 +161,7 @@ describe("safe Onyx snapshot row preview", () => {
     expect(preview.matchingCode).toBe("SUP-001");
     expect(preview.title).toBe("مورد مواد غذائية");
     expect(preview.subtitle).toBe("مسؤول التوريد");
-    expect(preview.facts).toContainEqual({ label: "الهاتف", value: "777000000" });
+    expect(preview.facts).toContainEqual({ label: "الهاتف", value: "703463998" });
     expect(preview.facts).toContainEqual({ label: "الحالة", value: "inactive" });
     expect(JSON.stringify(preview)).not.toContain("SECRET-TAX");
     expect(JSON.stringify(preview)).not.toContain("PRIVATE-NOTES");

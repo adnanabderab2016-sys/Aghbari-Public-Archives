@@ -27,7 +27,7 @@ function setUser(roles: string[], isStaff = true) {
     user: {
       id: "user-1",
       profileId: "profile-1",
-      email: "staff@example.test",
+      email: "archive-ea7155153491@example.invalid",
       name: "موظف اختبار",
       roles,
       isStaff,

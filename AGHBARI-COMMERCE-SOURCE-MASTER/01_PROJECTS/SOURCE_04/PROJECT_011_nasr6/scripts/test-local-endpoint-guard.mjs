@@ -29,7 +29,7 @@ const cases = [
   {
     name: "rejects external database hostname",
     api: "http://127.0.0.1:58255",
-    database: "postgresql://tester:secret@db.example.com:58256/test_db",
+    database: "postgresql://tester:archive-311ce8a8555f@example.invalid:58256/test_db",
     accept: false,
   },
   {

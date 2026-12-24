@@ -194,7 +194,7 @@ describe("authentication-scoped query cache boundary", () => {
       data: {
         profile_id: "profile-auth-user-a",
         full_name: "auth-user-a",
-        email: "auth-user-a@example.test",
+        email: "archive-6b841f6ba2a1@example.invalid",
         roles: ["customer"],
       },
       error: null,
@@ -233,7 +233,7 @@ describe("authentication-scoped query cache boundary", () => {
       data: {
         profile_id: "profile-auth-user-a",
         full_name: "auth-user-a",
-        email: "auth-user-a@example.test",
+        email: "archive-6b841f6ba2a1@example.invalid",
         roles: ["customer"],
       },
       error: null,
@@ -274,7 +274,7 @@ describe("authentication-scoped query cache boundary", () => {
       data: {
         profile_id: "profile-auth-user-a",
         full_name: "auth-user-a",
-        email: "auth-user-a@example.test",
+        email: "archive-6b841f6ba2a1@example.invalid",
         roles: ["customer"],
       },
       error: null,

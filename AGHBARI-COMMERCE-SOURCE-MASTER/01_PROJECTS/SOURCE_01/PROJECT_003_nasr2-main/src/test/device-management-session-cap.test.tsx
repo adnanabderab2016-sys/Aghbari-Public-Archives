@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", () => ({
     user: {
       id: "auth-admin",
       profileId: "10000000-0000-4000-8000-000000000001",
-      email: "admin@example.test",
+      email: "archive-a5f52d14c3fc@example.invalid",
       name: "مدير الاختبار",
       roles: ["admin"],
       isStaff: true,
@@ -39,7 +39,7 @@ function createAdminSessionResponse(payload: string) {
       session: {
         access_token: `header.${payload}.signature`,
         expires_at: expiresAt,
-        user: { email: "admin@example.test" },
+        user: { email: "archive-a5f52d14c3fc@example.invalid" },
       },
     },
     error: null,
@@ -51,7 +51,7 @@ function makeSessions(count: number) {
     session_id: `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
     profile_id: index === 0 ? CURRENT_PROFILE_ID : OTHER_PROFILE_ID,
     display_name: index === 0 ? "مدير الاختبار" : `مستخدم اختبار ${index + 1}`,
-    email: index === 0 ? "admin@example.test" : `user${index + 1}@example.test`,
+    email: index === 0 ? "archive-a5f52d14c3fc@example.invalid" : `user${index + 1}@example.test`,
     created_at: "2026-10-30T00:00:00.000Z",
     last_activity_at: "2026-10-30T00:30:00.000Z",
     expires_at: "2026-10-30T01:00:00.000Z",

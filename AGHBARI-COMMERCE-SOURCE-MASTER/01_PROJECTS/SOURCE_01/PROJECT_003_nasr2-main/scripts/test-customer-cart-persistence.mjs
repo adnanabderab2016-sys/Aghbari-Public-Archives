@@ -106,10 +106,10 @@ async function main() {
     organizationId, [customerOneProfileId, customerTwoProfileId],
   ]);
 
-  await setIdentity(first, customerOneAuthId, "ci-customer-one@example.test");
-  await setIdentity(firstConcurrent, customerOneAuthId, "ci-customer-one@example.test");
-  await setIdentity(second, customerTwoAuthId, "ci-customer-two@example.test");
-  await setIdentity(staff, staffAuthId, "admin@aghbari.ye");
+  await setIdentity(first, customerOneAuthId, "archive-52c22cf72803@example.invalid");
+  await setIdentity(firstConcurrent, customerOneAuthId, "archive-52c22cf72803@example.invalid");
+  await setIdentity(second, customerTwoAuthId, "archive-0b6eb3728192@example.invalid");
+  await setIdentity(staff, staffAuthId, "archive-4a29d8d87a0f@example.invalid");
 
   // Exercise the product-level MOQ/multiple enforcement against real PostgreSQL
   // through the same authenticated, non-financial checkout-validation RPC used by the UI.

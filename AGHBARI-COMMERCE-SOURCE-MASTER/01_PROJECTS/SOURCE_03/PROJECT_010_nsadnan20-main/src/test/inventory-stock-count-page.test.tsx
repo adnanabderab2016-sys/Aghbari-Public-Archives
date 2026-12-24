@@ -24,7 +24,7 @@ vi.mock('@/lib/api', () => ({
 
 vi.mock('@/lib/auth', () => ({
   useAuth: () => ({
-    user: { id: 'user-1', profileId: 'profile-1', email: 'admin@example.test', name: 'مدير', roles: ['admin'], isStaff: true },
+    user: { id: 'user-1', profileId: 'profile-1', email: 'archive-a5f52d14c3fc@example.invalid', name: 'مدير', roles: ['admin'], isStaff: true },
   }),
 }));
 

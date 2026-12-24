@@ -336,7 +336,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-1",
       profileId: "profile-1",
-      email: "buyer@example.test",
+      email: "archive-f979a1713bf6@example.invalid",
       name: "Buyer",
       roles: ["customer"],
       isStaff: false,
@@ -356,7 +356,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-a",
       profileId: "profile-a",
-      email: "tenant-a@example.test",
+      email: "archive-757e9687c578@example.invalid",
       name: "Tenant A",
       roles: ["customer"],
       isStaff: false,
@@ -378,7 +378,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-a",
       profileId: "profile-a",
-      email: "tenant-a@example.test",
+      email: "archive-757e9687c578@example.invalid",
       name: "Tenant A",
       roles: ["customer"],
       isStaff: false,
@@ -400,7 +400,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-1",
       profileId: "profile-1",
-      email: "buyer@example.test",
+      email: "archive-f979a1713bf6@example.invalid",
       name: "Buyer",
       roles: ["customer"],
       isStaff: false,
@@ -433,7 +433,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-a",
       profileId: "profile-a",
-      email: "tenant-a@example.test",
+      email: "archive-757e9687c578@example.invalid",
       name: "Tenant A",
       roles: ["customer"],
       isStaff: false,
@@ -453,7 +453,7 @@ describe("public storefront product route acceptance", () => {
     mocks.user = {
       id: "auth-user-b",
       profileId: "profile-b",
-      email: "tenant-b@example.test",
+      email: "archive-17489f787025@example.invalid",
       name: "Tenant B",
       roles: ["customer"],
       isStaff: false,

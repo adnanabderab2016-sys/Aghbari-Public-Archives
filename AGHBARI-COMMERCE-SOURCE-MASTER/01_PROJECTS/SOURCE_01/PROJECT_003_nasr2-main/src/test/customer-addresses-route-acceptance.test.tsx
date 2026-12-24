@@ -64,7 +64,7 @@ vi.mock("@/lib/supabase", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "address-customer@example.test",
+  email: "archive-fdc403d65d31@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -74,7 +74,7 @@ const STAFF: TestUser = {
   ...CUSTOMER,
   id: "22222222-2222-4222-8222-222222222222",
   profileId: "f2222222-2222-4222-8222-222222222222",
-  email: "address-staff@example.test",
+  email: "archive-b269329c7bec@example.invalid",
   roles: ["admin"],
   isStaff: true,
 };
@@ -196,7 +196,7 @@ describe("customer addresses real route acceptance", () => {
     const values: Array<[string, string]> = [
       ["اسم العنوان", "المستودع الرئيسي"],
       ["اسم المستلم", "مؤسسة الاختبار"],
-      ["رقم الهاتف", "+967777123456"],
+      ["رقم الهاتف", "+967704185541"],
       ["المدينة", "صنعاء"],
       ["العنوان التفصيلي", "شارع الاختبار، مبنى 12"],
     ];

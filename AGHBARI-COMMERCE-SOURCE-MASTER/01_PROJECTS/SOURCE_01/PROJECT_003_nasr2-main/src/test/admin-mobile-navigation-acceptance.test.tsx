@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", () => ({
     user: {
       id: "mobile-nav-admin-user",
       profileId: "mobile-nav-admin-profile",
-      email: "mobile-nav@example.test",
+      email: "archive-fd5ea47a8baf@example.invalid",
       name: "مدير التنقل",
       roles: ["admin"],
       isStaff: true,

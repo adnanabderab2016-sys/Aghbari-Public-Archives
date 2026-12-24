@@ -89,7 +89,7 @@ def self_test() -> None:
             )
         except RuntimeError:
             logger.exception(
-                "download error https://user:fixture-password@example.test/"
+                "download error https://user:archive-2a29446cf5d1@example.invalid/"
                 "?api_key=fixture-api-key"
             )
         output = stream.getvalue()
@@ -105,7 +105,7 @@ def self_test() -> None:
         assert "Traceback (most recent call last)" in output
         assert "RuntimeError" in output
         assert "[REDACTED]" in redact_diagnostic_text("Bearer fixture-bearer-secret")
-        assert "[REDACTED_EMAIL]" in redact_diagnostic_text("person@example.test")
+        assert "[REDACTED_EMAIL]" in redact_diagnostic_text("archive-143b53b0840f@example.invalid")
     finally:
         logger.handlers.clear()
         logger.handlers.extend(old_handlers)

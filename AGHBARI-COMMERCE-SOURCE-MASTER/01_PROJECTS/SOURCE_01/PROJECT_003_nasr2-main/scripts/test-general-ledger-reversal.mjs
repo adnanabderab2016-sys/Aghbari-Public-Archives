@@ -46,7 +46,7 @@ export async function runGeneralLedgerReversalAcceptance({
     }
   }
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
 
   const suffix = randomUUID().replaceAll("-", "").slice(-10).toUpperCase();
@@ -188,7 +188,7 @@ export async function runGeneralLedgerReversalAcceptance({
         [organizationId, targetId],
       );
       await Promise.all(clients.map(async (client, index) => {
-        await setIdentityOn(client, staffAuthUserId, "admin@aghbari.ye");
+        await setIdentityOn(client, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
         await client.unsafe("select set_config('application_name',$1,false)", [
           applicationPrefix + (index === 0 ? "a" : "b"),
         ]);
@@ -216,7 +216,7 @@ export async function runGeneralLedgerReversalAcceptance({
   // The exact account code remains available to the administrator after the denial.
   const staffAccountCode = `CI-STAFF-DENY-${suffix}`;
   const staffAccountName = `CI denied account ${suffix}`;
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   const accountStateBeforeDeniedStaffRequest = await captureAccountingAccountCreateDenialState(staffAccountCode);
   await expectFailure(
     "same-tenant ordinary staff cannot create a chart-of-accounts account",
@@ -234,7 +234,7 @@ export async function runGeneralLedgerReversalAcceptance({
     "ordinary-staff chart-of-accounts denial must preserve account and audit snapshots byte-for-byte",
   );
 
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   const authorizedStaffDeniedAccount = asJson((await db.unsafe(
     "select public.create_accounting_account($1::text,$2::text,$3::text,null,null) as result",
     [staffAccountCode, staffAccountName, "expense"],
@@ -262,7 +262,7 @@ export async function runGeneralLedgerReversalAcceptance({
     { account_id: expenseAccountId, debit: "125.50", credit: "0", memo: "Staff draft creation denial" },
     { account_id: cashAccountId, debit: "0", credit: "125.50", memo: "Staff draft creation denial" },
   ];
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   const draftCreateStateBeforeDeniedStaffRequest = await captureJournalDraftCreateDenialState(staffDraftCreateKey);
   await expectFailure(
     "same-tenant ordinary staff cannot create a general journal draft",
@@ -281,7 +281,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   // The denied staff attempt must not consume the idempotency key; an admin can use it once.
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   const authorizedDraftCreate = asJson((await db.unsafe(
     "select public.create_general_journal_draft($1::uuid,$2::date,$3::text,$4::jsonb,$5::text) as result",
     [staffDraftCreateKey, "2026-10-23", "P2 ordinary staff draft-creation denial", db.json(staffDraftCreateLines), null],
@@ -302,7 +302,7 @@ export async function runGeneralLedgerReversalAcceptance({
     db, expenseAccountId, cashAccountId, randomUUID(), "P2 ordinary staff posting must be denied",
   );
   assert.equal(staffPostingDraft.status, "draft");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   const postingStateBeforeDeniedStaffRequest = await captureJournalEntryPostDenialState(staffPostingDraft.id);
   await expectFailure(
     "same-tenant ordinary staff cannot post a general journal draft",
@@ -318,7 +318,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   // Restore the finance-capable admin and prove the exact same draft remains postable.
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   const authorizedPosting = await postJournal(db, staffPostingDraft.id);
   assert.equal(authorizedPosting.status, "posted");
   assert.equal(authorizedPosting.replayed, false);
@@ -328,7 +328,7 @@ export async function runGeneralLedgerReversalAcceptance({
     db, expenseAccountId, cashAccountId, randomUUID(), "P2 ordinary staff void must be denied",
   );
   assert.equal(staffVoidDraft.status, "draft");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   const voidStateBeforeDeniedStaffRequest = await captureJournalEntryPostDenialState(staffVoidDraft.id);
   await expectFailure(
     "same-tenant ordinary staff cannot void a general journal draft",
@@ -345,7 +345,7 @@ export async function runGeneralLedgerReversalAcceptance({
     voidStateBeforeDeniedStaffRequest,
     "ordinary-staff void denial must preserve the journal entry, lines, reversal links and audit rows byte-for-byte",
   );
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   const originalDraft = await createDraft(db, expenseAccountId, cashAccountId, randomUUID());
   assert.equal(originalDraft.status, "draft");
   assert.equal((await postJournal(db, originalDraft.id)).status, "posted");
@@ -425,7 +425,7 @@ export async function runGeneralLedgerReversalAcceptance({
     "insert into public.user_roles(profile_id,role) values($1,'admin') on conflict(profile_id,role) do nothing",
     [foreignProfileId],
   );
-  await setIdentity(foreignAuthUserId, "foreign-ci-profile@example.test");
+  await setIdentity(foreignAuthUserId, "archive-fa48c283c2ac@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "foreign-organization administrator cannot reverse another tenant journal",
@@ -444,7 +444,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   await db.unsafe("reset role");
-  await setIdentity(customerAuthUserId, "ci-customer-one@example.test");
+  await setIdentity(customerAuthUserId, "archive-52c22cf72803@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "ordinary customer cannot reverse a posted journal",
@@ -454,7 +454,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   await db.unsafe("reset role");
-  await setIdentity(operationsStaffAuthUserId, "ci-operations-staff@example.test");
+  await setIdentity(operationsStaffAuthUserId, "archive-9408407553ed@example.invalid");
   await db.unsafe("set role authenticated");
   const journalStateBeforeDeniedStaffReversal = await captureJournalReversalDenialState(
     originalDraft.id,
@@ -477,7 +477,7 @@ export async function runGeneralLedgerReversalAcceptance({
   );
 
   await db.unsafe("reset role");
-  await setIdentity(staffAuthUserId, "admin@aghbari.ye");
+  await setIdentity(staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
   await db.unsafe("set role authenticated");
   await expectFailure(
     "a linked reversal draft cannot be voided before explicit posting",

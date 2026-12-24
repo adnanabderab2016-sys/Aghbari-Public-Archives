@@ -69,7 +69,7 @@ beforeEach(() => {
     user: {
       id: "admin-test-user",
       profileId: "admin-test-profile",
-      email: "admin@example.test",
+      email: "archive-a5f52d14c3fc@example.invalid",
       name: "مدير الاختبار",
       roles: ["admin"],
       isStaff: true,

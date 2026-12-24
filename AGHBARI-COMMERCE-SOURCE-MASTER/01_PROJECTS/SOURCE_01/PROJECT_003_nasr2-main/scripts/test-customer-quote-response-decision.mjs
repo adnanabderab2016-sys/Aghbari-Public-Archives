@@ -9,9 +9,9 @@ if (!connectionString) {
 
 const db = postgres(connectionString, { max: 1, prepare: false, idle_timeout: 5 });
 const customerAuthUserId = "11111111-1111-4111-8111-111111111111";
-const customerEmail = "ci-customer-one@example.test";
+const customerEmail = "archive-52c22cf72803@example.invalid";
 const staffAuthUserId = "33333333-3333-4333-8333-333333333333";
-const staffEmail = "admin@aghbari.ye";
+const staffEmail = "archive-4a29d8d87a0f@example.invalid";
 const productId = "a1000000-0000-0000-0000-000000000001";
 
 async function setIdentity(authUserId, email, sessionId = authUserId) {

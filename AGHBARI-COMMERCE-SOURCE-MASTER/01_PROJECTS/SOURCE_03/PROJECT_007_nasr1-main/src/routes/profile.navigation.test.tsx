@@ -63,7 +63,7 @@ import { CustomerAccountProfilePage } from "./profile";
 const CUSTOMER = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "customer@example.test",
+  email: "archive-06c3645baad7@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -72,7 +72,7 @@ const CUSTOMER = {
 const STAFF = {
   id: "22222222-2222-4222-8222-222222222222",
   profileId: "e2222222-2222-4222-8222-222222222222",
-  email: "staff@example.test",
+  email: "archive-ea7155153491@example.invalid",
   name: "موظف الاختبار",
   roles: ["admin"],
   isStaff: true,
@@ -81,8 +81,8 @@ const STAFF = {
 const PROFILE_FIXTURE = {
   business_name: "شركة الاختبار",
   contact_name: "مسؤول الاختبار",
-  phone: "777123456",
-  email: "account@example.test",
+  phone: "704229518",
+  email: "archive-61cd593fb1d5@example.invalid",
   customer_code: "C-TEST",
   status: "approved" as const,
   updated_at: "2026-11-01T10:00:00.000Z",
@@ -91,7 +91,7 @@ const PROFILE_FIXTURE = {
 const CUSTOMER_B = {
   id: "33333333-3333-4333-8333-333333333333",
   profileId: "f3333333-3333-4333-8333-333333333333",
-  email: "customer-b@example.test",
+  email: "archive-1d4fc4f4f0df@example.invalid",
   name: "العميل الثاني",
   roles: ["customer"],
   isStaff: false,
@@ -131,8 +131,8 @@ describe("My Aghbari customer account navigation", () => {
       .mockResolvedValueOnce({
         business_name: "شركة الاختبار",
         contact_name: "مسؤول الاختبار",
-        phone: "777123456",
-        email: "account@example.test",
+        phone: "704229518",
+        email: "archive-61cd593fb1d5@example.invalid",
         customer_code: "C-TEST",
         status: "approved",
         updated_at: "2026-11-01T10:00:00.000Z",
@@ -210,8 +210,8 @@ describe("My Aghbari customer account navigation", () => {
       .mockResolvedValueOnce({
         business_name: "شركة العميل الأول",
         contact_name: "مسؤول العميل الأول",
-        phone: "777123456",
-        email: "first@example.test",
+        phone: "704229518",
+        email: "archive-3f2eb91b3110@example.invalid",
         customer_code: "C-FIRST",
         status: "approved",
         updated_at: "2026-11-27T01:00:00.000Z",
@@ -219,8 +219,8 @@ describe("My Aghbari customer account navigation", () => {
       .mockResolvedValueOnce({
         business_name: "شركة العميل الثاني",
         contact_name: "مسؤول العميل الثاني",
-        phone: "777654321",
-        email: "second@example.test",
+        phone: "702737822",
+        email: "archive-9aed32cef82b@example.invalid",
         customer_code: "C-SECOND",
         status: "approved",
         updated_at: "2026-11-27T02:00:00.000Z",
@@ -228,8 +228,8 @@ describe("My Aghbari customer account navigation", () => {
       .mockResolvedValueOnce({
         business_name: "شركة العميل الثاني بعد تجديد الجلسة",
         contact_name: "مسؤول العميل الثاني",
-        phone: "777654321",
-        email: "second@example.test",
+        phone: "702737822",
+        email: "archive-9aed32cef82b@example.invalid",
         customer_code: "C-SECOND",
         status: "approved",
         updated_at: "2026-11-27T03:00:00.000Z",

@@ -59,7 +59,7 @@ function signedInCustomerFixtureSession() {
     sub: "a1000000-0000-0000-0000-000000000201",
     aud: "authenticated",
     role: "authenticated",
-    email: "customer-orders-keyboard@example.test",
+    email: "archive-85caf70fa25d@example.invalid",
     iat: now,
     exp: now + 3600,
   })).toString("base64url");
@@ -74,7 +74,7 @@ function signedInCustomerFixtureSession() {
       id: "a1000000-0000-0000-0000-000000000201",
       aud: "authenticated",
       role: "authenticated",
-      email: "customer-orders-keyboard@example.test",
+      email: "archive-85caf70fa25d@example.invalid",
       email_confirmed_at: new Date().toISOString(),
       app_metadata: { provider: "email", providers: ["email"] },
       user_metadata: { full_name: "مشتري اختبار لوحة المفاتيح" },
@@ -90,7 +90,7 @@ function signedInCustomerFixtureSession() {
 const customerProfileFixture = {
   profile_id: "a1000000-0000-0000-0000-000000000202",
   full_name: "مشتري اختبار لوحة المفاتيح",
-  email: "customer-orders-keyboard@example.test",
+  email: "archive-85caf70fa25d@example.invalid",
   roles: ["customer"],
 };
 

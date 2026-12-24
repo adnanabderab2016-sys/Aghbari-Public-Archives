@@ -20,7 +20,7 @@ import {
 const CUSTOMER_USER = {
   id: "customer-auth",
   profileId: "customer-profile",
-  email: "customer@example.test",
+  email: "archive-06c3645baad7@example.invalid",
   name: "عميل اختبار",
   roles: ["customer"],
   isStaff: false,
@@ -28,7 +28,7 @@ const CUSTOMER_USER = {
 const ADMIN_USER = {
   id: "admin-auth",
   profileId: "admin-profile",
-  email: "admin@example.test",
+  email: "archive-a5f52d14c3fc@example.invalid",
   name: "مدير اختبار",
   roles: ["admin"],
   isStaff: true,
@@ -53,7 +53,7 @@ function adminResponse(row = customerRequest()) {
     items: [{
       ...row,
       customer_name: "عميل اختبار",
-      customer_email: "customer@example.test",
+      customer_email: "archive-06c3645baad7@example.invalid",
     }],
   };
 }

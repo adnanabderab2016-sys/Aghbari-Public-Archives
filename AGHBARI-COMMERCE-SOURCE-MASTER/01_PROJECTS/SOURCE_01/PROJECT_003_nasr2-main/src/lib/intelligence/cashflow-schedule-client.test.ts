@@ -33,7 +33,7 @@ function cashflowScheduleFixture(asOf: string, evidenceIds: string[]) {
     id: "11111111-1111-4111-8111-111111111111",
     direction: "INFLOW",
     dueDate: "2026-11-10",
-    customerEmail: "should-not-escape@example.test",
+    customerEmail: "archive-f42ad68a9a7f@example.invalid",
     amount,
   };
   return {
@@ -115,7 +115,7 @@ describe("tenant-bound cashflow aggregate client", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.schedule.entries[0].amount.value).toBe(375);
-    expect(JSON.stringify(result.data)).not.toContain("should-not-escape@example.test");
+    expect(JSON.stringify(result.data)).not.toContain("archive-f42ad68a9a7f@example.invalid");
     expect(result.data.evidenceCount).toBe(2);
     expect(result.data.evidenceRecords).toHaveLength(2);
     expect(result.data.evidenceRecords[0]).toMatchObject({ source: { name: "customer_invoices" }, currency: "YER", status: "VERIFIED" });

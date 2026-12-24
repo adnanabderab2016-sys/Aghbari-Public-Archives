@@ -34,7 +34,7 @@ const workspace = {
   members: [{
     profile_id: PROFILE_ID,
     full_name: "سارة الأغبري",
-    email: "sara@example.test",
+    email: "archive-dc8aa8964810@example.invalid",
     member_role: "buyer",
     status: "active",
     accepted_at: "2026-10-19T10:00:00Z",
@@ -43,7 +43,7 @@ const workspace = {
   }],
   invitations: [{
     invitation_id: INVITATION_ID,
-    invited_email: "finance@example.test",
+    invited_email: "archive-96b2bbb1d5ae@example.invalid",
     member_role: "finance",
     status: "pending",
     expires_at: "2026-10-27T10:00:00Z",
@@ -57,7 +57,7 @@ describe("customer company membership screens", () => {
     mocks.fetchWorkspace.mockReset().mockResolvedValue(workspace);
     mocks.createInvite.mockReset().mockResolvedValue({
       invitation_id: INVITATION_ID,
-      invited_email: "finance@example.test",
+      invited_email: "archive-96b2bbb1d5ae@example.invalid",
       member_role: "finance",
       invitation_token: TOKEN,
       expires_at: "2026-10-27T10:00:00Z",
@@ -92,11 +92,11 @@ describe("customer company membership screens", () => {
     render(<CustomerCompanyMembersPage />);
 
     expect(await screen.findByText("سارة الأغبري")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("بريد العضو"), { target: { value: "finance@example.test" } });
+    fireEvent.change(screen.getByLabelText("بريد العضو"), { target: { value: "archive-96b2bbb1d5ae@example.invalid" } });
     fireEvent.change(screen.getByLabelText("الدور التجاري"), { target: { value: "finance" } });
     fireEvent.click(await screen.findByRole("button", { name: "إنشاء رابط دعوة" }));
 
-    await waitFor(() => expect(mocks.createInvite).toHaveBeenCalledWith("finance@example.test", "finance"));
+    await waitFor(() => expect(mocks.createInvite).toHaveBeenCalledWith("archive-96b2bbb1d5ae@example.invalid", "finance"));
     expect(await screen.findByText(/لم يُرسل بريد تلقائيًا؛ شارك الرابط يدويًا/)).toBeInTheDocument();
     const linkField = screen.getByLabelText(/رابط الدعوة/) as HTMLInputElement;
     expect(linkField.value).toContain("/company/accept-invitation?token=" + TOKEN);
@@ -105,7 +105,7 @@ describe("customer company membership screens", () => {
   it("creates only one invitation when two submit events arrive before the busy state rerenders", async () => {
     const invitation = {
       invitation_id: INVITATION_ID,
-      invited_email: "finance@example.test",
+      invited_email: "archive-96b2bbb1d5ae@example.invalid",
       member_role: "finance",
       invitation_token: TOKEN,
       expires_at: "2026-10-27T10:00:00Z",
@@ -119,7 +119,7 @@ describe("customer company membership screens", () => {
     render(<CustomerCompanyMembersPage />);
 
     expect(await screen.findByText("سارة الأغبري")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("بريد العضو"), { target: { value: "finance@example.test" } });
+    fireEvent.change(screen.getByLabelText("بريد العضو"), { target: { value: "archive-96b2bbb1d5ae@example.invalid" } });
     fireEvent.change(screen.getByLabelText("الدور التجاري"), { target: { value: "finance" } });
     const submit = await screen.findByRole("button", { name: "إنشاء رابط دعوة" });
     const form = submit.closest("form");
@@ -132,7 +132,7 @@ describe("customer company membership screens", () => {
     });
 
     expect(mocks.createInvite).toHaveBeenCalledTimes(1);
-    expect(mocks.createInvite).toHaveBeenCalledWith("finance@example.test", "finance");
+    expect(mocks.createInvite).toHaveBeenCalledWith("archive-96b2bbb1d5ae@example.invalid", "finance");
 
     await act(async () => {
       resolveCreate?.(invitation);

@@ -107,7 +107,7 @@ function previewSession() {
     sub: "a1000000-0000-0000-0000-000000000101",
     aud: "authenticated",
     role: "authenticated",
-    email: "price-preview-buyer@example.test",
+    email: "archive-8ef78b2d412a@example.invalid",
     iat: now,
     exp: now + 3600,
   })).toString("base64url");
@@ -121,7 +121,7 @@ function previewSession() {
       id: "a1000000-0000-0000-0000-000000000101",
       aud: "authenticated",
       role: "authenticated",
-      email: "price-preview-buyer@example.test",
+      email: "archive-8ef78b2d412a@example.invalid",
       email_confirmed_at: new Date().toISOString(),
       app_metadata: { provider: "email", providers: ["email"] },
       user_metadata: { full_name: "مشتري اختبار سياسة السعر" },
@@ -203,7 +203,7 @@ type PricingPreviewRequestBody = { p_surface?: unknown; p_items?: unknown };
 const pricePreviewProfileFixture = {
   profile_id: "a1000000-0000-0000-0000-000000000101",
   full_name: "مشتري اختبار سياسة السعر",
-  email: "price-preview-buyer@example.test",
+  email: "archive-8ef78b2d412a@example.invalid",
   roles: ["buyer"],
 };
 

@@ -13,7 +13,7 @@ import {
 
 const VALID: CustomerCompanyContactInput = {
   full_name: "مسؤول المشتريات", job_title: "مشتريات", department: "التوريد",
-  phone: "+967 777 123 456", email: "BUYER@example.test", is_primary: true,
+  phone: "+967704328095", email: "archive-f979a1713bf6@example.invalid", is_primary: true,
 };
 function query() {
   const q = {
@@ -53,8 +53,8 @@ describe("customer company contacts data contract", () => {
       .resolves.toBe("d1111111-1111-4111-8111-111111111111");
     expect(mocks.rpc).toHaveBeenCalledWith("save_customer_company_contact", {
       p_contact_id: null, p_full_name: "مسؤول المشتريات", p_job_title: "مشتريات",
-      p_department: "التوريد", p_phone: "+967 777 123 456",
-      p_email: "buyer@example.test", p_is_primary: true,
+      p_department: "التوريد", p_phone: "+967704328095",
+      p_email: "archive-f979a1713bf6@example.invalid", p_is_primary: true,
     });
     expect(JSON.stringify(mocks.rpc.mock.calls[0])).not.toMatch(/customer_id|organization_id/i);
   });

@@ -74,7 +74,7 @@ async function main() {
   const actorRows = await db.unsafe(
     "select p.auth_user_id::text as auth_user_id,p.email,p.id::text as profile_id,p.organization_id::text as organization_id " +
     "from public.profiles p join public.user_roles r on r.profile_id=p.id and r.role='accountant' " +
-    "where lower(p.email)='ci-accountant@example.test' and p.is_active=true limit 1",
+    "where lower(p.email)='archive-9320fa42e108@example.invalid' and p.is_active=true limit 1",
   );
   assert.equal(actorRows.length, 1, "isolated fixtures must include an active accountant");
   const actor = actorRows[0];

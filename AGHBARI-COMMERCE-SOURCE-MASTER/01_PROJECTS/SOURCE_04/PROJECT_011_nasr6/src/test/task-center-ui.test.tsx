@@ -70,7 +70,7 @@ function setUser(roles: string[]) {
     user: {
       id: "auth-user",
       profileId: "profile-current",
-      email: "staff@example.test",
+      email: "archive-ea7155153491@example.invalid",
       name: "موظف اختبار",
       roles,
       isStaff: true,

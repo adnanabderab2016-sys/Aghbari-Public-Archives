@@ -107,7 +107,7 @@ describe("P4 admin engine source observations", () => {
   });
 
   it("returns fixed safe reasons for denied and unavailable sources without echoing raw errors", async () => {
-    mocks.fetchImportJobsPage.mockRejectedValue(Object.assign(new Error("customer@example.test bearer-secret"), { code: "42501" }));
+    mocks.fetchImportJobsPage.mockRejectedValue(Object.assign(new Error("archive-06c3645baad7@example.invalid bearer-secret"), { code: "42501" }));
     mocks.fetchPricingRules.mockRejectedValue(new Error("postgres password=secret customer payload"));
     mocks.fetchAiGatewayBudget.mockResolvedValue({ ok: false, status: "DENIED", message: "permission denied" });
     mocks.fetchOnyxSnapshots.mockResolvedValue([]);
@@ -121,7 +121,7 @@ describe("P4 admin engine source observations", () => {
     expect(imported?.sourceStatus).toBe("DENIED");
     expect(pricing?.sourceStatus).toBe("UNAVAILABLE");
     expect(ai?.sourceStatus).toBe("DENIED");
-    expect(JSON.stringify(snapshot)).not.toContain("customer@example.test");
+    expect(JSON.stringify(snapshot)).not.toContain("archive-06c3645baad7@example.invalid");
     expect(JSON.stringify(snapshot)).not.toContain("bearer-secret");
     expect(JSON.stringify(snapshot)).not.toContain("password=secret");
     expect(snapshot.items.every((item) => item.runtimeStatus === "UNKNOWN")).toBe(true);
@@ -214,7 +214,7 @@ describe("P4 monitoring screens", () => {
 
   it("never renders an untrusted raw failure message from the health source", async () => {
     setReadableSources();
-    const unsafeMessage = "Authorization: Bearer test-secret customer@example.test payload=private stack trace";
+    const unsafeMessage = "Authorization: Bearer test-secret archive-06c3645baad7@example.invalid payload=private stack trace";
     mocks.fetchAiGatewayBudget.mockResolvedValue({
       ok: false,
       status: "UNAVAILABLE",
@@ -226,7 +226,7 @@ describe("P4 monitoring screens", () => {
     expect(screen.getByText("تعذرت قراءة المصدر المعتمد حالياً.")).toBeInTheDocument();
     expect(screen.queryByText(unsafeMessage)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("test-secret");
-    expect(document.body.textContent).not.toContain("customer@example.test");
+    expect(document.body.textContent).not.toContain("archive-06c3645baad7@example.invalid");
     expect(document.body.textContent).not.toContain("payload=private");
     expect(document.body.textContent).not.toContain("stack trace");
   });

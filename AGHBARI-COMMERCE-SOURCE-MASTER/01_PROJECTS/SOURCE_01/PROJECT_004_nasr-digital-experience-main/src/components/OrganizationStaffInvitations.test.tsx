@@ -19,7 +19,7 @@ afterEach(() => cleanup());
 
 const invitation = {
   invitation_id: "11111111-1111-4111-8111-111111111111",
-  invited_email: "worker@example.invalid",
+  invited_email: "archive-3f5e2b94005b@example.invalid",
   invited_role: "staff" as const,
   status: "pending" as const,
   expires_at: "2026-12-09T12:00:00.000Z",
@@ -35,7 +35,7 @@ describe("organization staff invitations", () => {
     vi.mocked(fetchOrganizationStaffInvitations).mockResolvedValue([]);
     vi.mocked(createOrganizationStaffInvitation).mockResolvedValue({
       invitation_id: invitation.invitation_id,
-      invited_email: "worker@example.invalid",
+      invited_email: "archive-3f5e2b94005b@example.invalid",
       invited_role: "accountant",
       token: "a".repeat(64),
       expires_at: invitation.expires_at,
@@ -49,7 +49,7 @@ describe("organization staff invitations", () => {
     expect(await screen.findByText("لا توجد دعوات موظفين مسجلة لهذه المؤسسة.")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("البريد الإلكتروني للموظف"), {
-      target: { value: " Worker@Example.Invalid " },
+      target: { value: " archive-3f5e2b94005b@example.invalid " },
     });
     fireEvent.change(screen.getByLabelText("الدور المطلوب"), {
       target: { value: "accountant" },
@@ -61,7 +61,7 @@ describe("organization staff invitations", () => {
 
     await waitFor(() => {
       expect(createOrganizationStaffInvitation).toHaveBeenCalledWith(
-        "Worker@Example.Invalid",
+        "archive-3f5e2b94005b@example.invalid",
         "accountant",
         48,
       );
@@ -78,7 +78,7 @@ describe("organization staff invitations", () => {
       .mockResolvedValueOnce([]);
     render(<OrganizationStaffInvitations />);
 
-    expect(await screen.findByText("worker@example.invalid")).toBeInTheDocument();
+    expect(await screen.findByText("archive-3f5e2b94005b@example.invalid")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "إلغاء الدعوة" }));
     expect(screen.getByRole("button", { name: "تأكيد الإلغاء" })).toBeInTheDocument();
 

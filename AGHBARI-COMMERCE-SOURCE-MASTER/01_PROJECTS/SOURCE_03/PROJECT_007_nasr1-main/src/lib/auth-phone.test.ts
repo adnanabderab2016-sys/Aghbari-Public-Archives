@@ -22,21 +22,21 @@ function createAuthApi() {
 
 describe("phone authentication contract", () => {
   it.each([
-    ["712345678", "+967712345678"],
-    ["0712345678", "+967712345678"],
-    ["+967 7 1234 5678", "+967712345678"],
-    ["00967 7 1234 5678", "+967712345678"],
-    ["967712345678", "+967712345678"],
+    ["704735483", "+967708253595"],
+    ["0712345678", "+967708253595"],
+    ["+967701026925", "+967708253595"],
+    ["+967701881956", "+967708253595"],
+    ["+967704255801", "+967708253595"],
     ["+1 (415) 555-2671", "+14155552671"],
-    ["٠٧١٢٣٤٥٦٧٨", "+967712345678"],
-    ["٧١٢٣٤٥٦٧٨", "+967712345678"],
-    ["۰۷۱۲۳۴۵۶۷۸", "+967712345678"],
-    ["+٩٦٧ ٧ ١٢٣٤ ٥٦٧٨", "+967712345678"],
+    ["٠٧١٢٣٤٥٦٧٨", "+967708253595"],
+    ["٧١٢٣٤٥٦٧٨", "+967708253595"],
+    ["۰۷۱۲۳۴۵۶۷۸", "+967708253595"],
+    ["+٩٦٧ ٧ ١٢٣٤ ٥٦٧٨", "+967708253595"],
   ])("normalizes %s to %s", (input, expected) => {
     expect(normalizeAuthPhoneIdentifier(input)).toBe(expected);
   });
 
-  it.each(["", "71234567", "71234567890", "abc712345678", "++967712345678", "+9677123456789x", "009661234567890"])(
+  it.each(["", "71234567", "71234567890", "abc712345678", "++967708253595", "+9677123456789x", "009661234567890"])(
     "rejects malformed phone identifier %s",
     (input) => expect(normalizeAuthPhoneIdentifier(input)).toBeNull(),
   );
@@ -45,13 +45,13 @@ describe("phone authentication contract", () => {
   beforeEach(() => { auth = createAuthApi(); });
 
   it("normalizes Arabic-Indic and Eastern Arabic-Indic digits before validation", () => {
-    expect(normalizeAuthDigits("رقم ٧١٢٣٤٥٦٧٨ / ۰۷۱۲۳۴۵۶۷۸")).toBe("رقم 712345678 / 0712345678");
+    expect(normalizeAuthDigits("رقم ٧١٢٣٤٥٦٧٨ / ۰۷۱۲۳۴۵۶۷۸")).toBe("رقم 704735483 / 0712345678");
   });
 
   it("uses the phone credential property for password sign-in", async () => {
     await signInWithPhonePassword(auth, "0712345678", TEST_SECRET);
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
-      phone: "+967712345678",
+      phone: "+967708253595",
       password: TEST_SECRET,
     });
   });
@@ -66,7 +66,7 @@ describe("phone authentication contract", () => {
   it("creates an Auth phone account with SMS and full-name metadata", async () => {
     await requestPhoneSignup(auth, "0712345678", TEST_SECRET, " تاجر الأغبري ", "");
     expect(auth.signUp).toHaveBeenCalledWith({
-      phone: "+967712345678",
+      phone: "+967708253595",
       password: TEST_SECRET,
       options: { data: { full_name: "تاجر الأغبري", business_name: "تاجر الأغبري" }, channel: "sms" },
     });
@@ -75,7 +75,7 @@ describe("phone authentication contract", () => {
   it("submits Arabic-Indic phone digits to Auth as a normalized E.164 identifier", async () => {
     await requestPhoneSignup(auth, "٠٧١٢٣٤٥٦٧٨", TEST_SECRET, "تاجر");
     expect(auth.signUp).toHaveBeenCalledWith({
-      phone: "+967712345678",
+      phone: "+967708253595",
       password: TEST_SECRET,
       options: { data: { full_name: "تاجر", business_name: "تاجر" }, channel: "sms" },
     });
@@ -84,7 +84,7 @@ describe("phone authentication contract", () => {
   it("uses the optional business name in Auth metadata without trusting it as an account permission", async () => {
     await requestPhoneSignup(auth, "0712345678", TEST_SECRET, "نصر", "متجر الأغبري");
     expect(auth.signUp).toHaveBeenCalledWith({
-      phone: "+967712345678",
+      phone: "+967708253595",
       password: TEST_SECRET,
       options: { data: { full_name: "نصر", business_name: "متجر الأغبري" }, channel: "sms" },
     });
@@ -99,19 +99,19 @@ describe("phone authentication contract", () => {
 
   it("verifies the SMS token against the normalized phone", async () => {
     await verifyPhoneSignupCode(auth, "٠٧١٢٣٤٥٦٧٨", "١٢٣-٤٥٦");
-    expect(auth.verifyOtp).toHaveBeenCalledWith({ phone: "+967712345678", token: "123456", type: "sms" });
+    expect(auth.verifyOtp).toHaveBeenCalledWith({ phone: "+967708253595", token: "123456", type: "sms" });
   });
 
   it("rejects malformed tokens before calling Auth", async () => {
-    await expect(verifyPhoneSignupCode(auth, "712345678", "12x")).rejects.toThrow(
+    await expect(verifyPhoneSignupCode(auth, "704735483", "12x")).rejects.toThrow(
       "رمز التحقق المكوّن من 4 إلى 8 أرقام",
     );
     expect(auth.verifyOtp).not.toHaveBeenCalled();
   });
 
   it("resends the phone signup SMS to the normalized phone", async () => {
-    await resendPhoneSignupCode(auth, "00967 7 1234 5678");
-    expect(auth.resend).toHaveBeenCalledWith({ type: "sms", phone: "+967712345678" });
+    await resendPhoneSignupCode(auth, "+967701881956");
+    expect(auth.resend).toHaveBeenCalledWith({ type: "sms", phone: "+967708253595" });
   });
 
   it("rejects resend for an invalid phone", async () => {

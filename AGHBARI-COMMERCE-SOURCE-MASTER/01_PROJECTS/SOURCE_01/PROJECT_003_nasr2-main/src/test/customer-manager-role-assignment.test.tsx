@@ -11,10 +11,10 @@ import { CustomerManagerRoleAssignment } from '@/components/CustomerManagerRoleA
 
 function setup() {
   mocks.rows = [
-    { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'admin@example.test', is_active: true, roles: ['admin'] },
-    { profile_id: 'sales-profile', full_name: 'موظف المبيعات', email: 'sales@example.test', is_active: true, roles: ['staff'] },
-    { profile_id: 'customer-profile', full_name: 'حساب عميل', email: 'customer@example.test', is_active: true, roles: ['customer'] },
-    { profile_id: 'inactive-profile', full_name: 'حساب غير نشط', email: 'inactive@example.test', is_active: false, roles: ['staff'] },
+    { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'archive-a5f52d14c3fc@example.invalid', is_active: true, roles: ['admin'] },
+    { profile_id: 'sales-profile', full_name: 'موظف المبيعات', email: 'archive-f0f2d2d6d11b@example.invalid', is_active: true, roles: ['staff'] },
+    { profile_id: 'customer-profile', full_name: 'حساب عميل', email: 'archive-06c3645baad7@example.invalid', is_active: true, roles: ['customer'] },
+    { profile_id: 'inactive-profile', full_name: 'حساب غير نشط', email: 'archive-bd39c44b6afc@example.invalid', is_active: false, roles: ['staff'] },
   ];
   mocks.rpc.mockImplementation(async (name: string, args?: { p_profile_id?: string; p_roles?: string[] }) => {
     if (name === 'list_organization_user_roles') return { data: mocks.rows, error: null };
@@ -59,8 +59,8 @@ describe('customer-manager role assignment', () => {
 
   it('requires an explicit replacement on removal and never reports an RPC failure as success', async () => {
     mocks.rows = [
-      { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'admin@example.test', is_active: true, roles: ['admin'] },
-      { profile_id: 'manager-profile', full_name: 'مسؤول العملاء', email: 'manager@example.test', is_active: true, roles: ['customer_manager'] },
+      { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'archive-a5f52d14c3fc@example.invalid', is_active: true, roles: ['admin'] },
+      { profile_id: 'manager-profile', full_name: 'مسؤول العملاء', email: 'archive-efc4c38ccdde@example.invalid', is_active: true, roles: ['customer_manager'] },
     ];
     mocks.rpc.mockImplementation(async (name: string) => name === 'list_organization_user_roles'
       ? { data: mocks.rows, error: null } : { data: null, error: { message: 'network rejected' } });

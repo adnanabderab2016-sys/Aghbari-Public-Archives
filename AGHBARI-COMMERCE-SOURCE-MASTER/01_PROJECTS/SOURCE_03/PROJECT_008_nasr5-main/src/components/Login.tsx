@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/auth';
 
 export function Login() {
   const { signIn, loading } = useAuth();
-  const [email, setEmail] = useState('admin@aghbari.ye');
+  const [email, setEmail] = useState('archive-4a29d8d87a0f@example.invalid');
   const [password, setPassword] = useState('admin123');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
@@ -31,11 +31,11 @@ export function Login() {
         <form className="login-form" onSubmit={handleSubmit}>
           <h1>تسجيل الدخول</h1>
           <p>أدخل بياناتك للوصول إلى لوحة التحكم</p>
-          <label className="login-field"><span>البريد الإلكتروني</span><div className="login-input-wrap"><Mail size={18} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@aghbari.ye" /></div></label>
+          <label className="login-field"><span>البريد الإلكتروني</span><div className="login-input-wrap"><Mail size={18} /><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="archive-4a29d8d87a0f@example.invalid" /></div></label>
           <label className="login-field"><span>كلمة المرور</span><div className="login-input-wrap"><Lock size={18} /><input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" /><button type="button" onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
           {error && <div className="login-error">{error}</div>}
           <button className="login-submit" type="submit" disabled={loading}>{loading ? 'جار الدخول...' : 'دخول'}</button>
-          <div className="login-hint">بيانات تجريبية: admin@aghbari.ye / admin123</div>
+          <div className="login-hint">بيانات تجريبية: archive-4a29d8d87a0f@example.invalid / admin123</div>
         </form>
       </div>
     </div>

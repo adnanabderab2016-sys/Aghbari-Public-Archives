@@ -1,0 +1,132 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796947517801,
+      "tag": "0000_nasr1_20261006063522_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796947539305,
+      "tag": "0001_nasr1_20261006063538_helper_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797117202077,
+      "tag": "0002_nasr1_original_batch_01",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797117249555,
+      "tag": "0003_nasr1_original_batch_02",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797117265130,
+      "tag": "0004_nasr1_original_batch_03",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797117278424,
+      "tag": "0005_nasr1_original_batch_04",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797117298612,
+      "tag": "0006_nasr1_original_batch_05",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797117311967,
+      "tag": "0007_nasr1_original_batch_06",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797117328262,
+      "tag": "0008_nasr1_original_batch_07",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797117357332,
+      "tag": "0009_nasr1_original_batch_08",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797117792077,
+      "tag": "0010_nasr1_original_batch_09",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797120192422,
+      "tag": "0011_nasr1_original_batch_10",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797120303963,
+      "tag": "0012_nasr1_original_batch_11",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797120345466,
+      "tag": "0013_nasr1_original_batch_12",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797120368892,
+      "tag": "0014_nasr1_original_batch_13",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797120398219,
+      "tag": "0015_nasr1_original_batch_14",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797120701644,
+      "tag": "0016_nasr1_original_batch_15",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797120754146,
+      "tag": "0017_nasr1_original_batch_16",
+      "breakpoints": true
+    }
+  ]
+}

@@ -51,7 +51,7 @@ vi.mock("@/lib/customer-company-members", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "members-customer@example.test",
+  email: "archive-24a2a19e3d9a@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -61,7 +61,7 @@ const STAFF: TestUser = {
   ...CUSTOMER,
   id: "22222222-2222-4222-8222-222222222222",
   profileId: "f2222222-2222-4222-8222-222222222222",
-  email: "members-staff@example.test",
+  email: "archive-d1fe5062e31d@example.invalid",
   roles: ["admin"],
   isStaff: true,
 };
@@ -71,7 +71,7 @@ const WORKSPACE = {
   members: [{
     profile_id: "f4444444-4444-4444-8444-444444444444",
     full_name: "سارة الأغبري",
-    email: "sara@example.test",
+    email: "archive-dc8aa8964810@example.invalid",
     member_role: "buyer",
     status: "active",
     accepted_at: "2026-10-19T10:00:00Z",
@@ -80,7 +80,7 @@ const WORKSPACE = {
   }],
   invitations: [{
     invitation_id: "d1111111-1111-4111-8111-111111111111",
-    invited_email: "finance@example.test",
+    invited_email: "archive-96b2bbb1d5ae@example.invalid",
     member_role: "finance",
     status: "pending",
     expires_at: "2026-10-27T10:00:00Z",
@@ -98,7 +98,7 @@ describe("customer company members real route acceptance", () => {
     mocks.fetchWorkspace.mockReset().mockResolvedValue(WORKSPACE);
     mocks.createInvite.mockReset().mockResolvedValue({
       invitation_id: "d1111111-1111-4111-8111-111111111111",
-      invited_email: "finance@example.test",
+      invited_email: "archive-96b2bbb1d5ae@example.invalid",
       member_role: "finance",
       invitation_token: "a".repeat(64),
       expires_at: "2026-10-27T10:00:00Z",
@@ -214,7 +214,7 @@ describe("customer company members real route acceptance", () => {
 
     act(() => {
       fireEvent.change(inputForLabel("بريد العضو"), {
-        target: { value: "finance@example.test" },
+        target: { value: "archive-96b2bbb1d5ae@example.invalid" },
       });
     });
     const emailInput = inputForLabel("بريد العضو");
@@ -232,6 +232,6 @@ describe("customer company members real route acceptance", () => {
     expect(host?.querySelector('[role="alert"]')?.textContent).toContain("رفض الخادم التجريبي");
     expect(pageText()).not.toContain("أنشأ الخادم رابط دعوة صالحًا");
     expect(host?.querySelector('input[readonly]')).toBeNull();
-    expect(emailInput.value).toBe("finance@example.test");
+    expect(emailInput.value).toBe("archive-96b2bbb1d5ae@example.invalid");
   });
 });

@@ -198,7 +198,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-neutral-400">
               <li>الرياض، المملكة العربية السعودية</li>
               <li>+966 50 123 4567</li>
-              <li>info@elite-store.sa</li>
+              <li>archive-8043dcaf3341@example.invalid</li>
             </ul>
             <div className="flex gap-2 mt-4">
               {[Heart, ShoppingBag].map((Icon, i) => (

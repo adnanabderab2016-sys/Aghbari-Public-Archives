@@ -145,7 +145,7 @@ export function OrganizationStaffInvitations() {
         <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
           البريد الإلكتروني للموظف
           <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={254} autoComplete="email" dir="ltr"
-            placeholder="employee@example.com" style={{ width: "100%", boxSizing: "border-box", border: "1px solid #cbdada", borderRadius: 9, padding: 10, font: "inherit" }} />
+            placeholder="archive-86c3c48a4f4e@example.invalid" style={{ width: "100%", boxSizing: "border-box", border: "1px solid #cbdada", borderRadius: 9, padding: 10, font: "inherit" }} />
         </label>
         <label style={{ display: "grid", gap: 6, fontSize: 13, fontWeight: 700 }}>
           الدور المطلوب

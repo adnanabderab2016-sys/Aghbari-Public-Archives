@@ -65,7 +65,7 @@ const customer = {
   company_name: "مؤسسة الاختبار",
   business_name: "مؤسسة الاختبار",
   contact_name: "اسم جهة الاتصال السري",
-  phone: "777000111",
+  phone: "709094078",
   email: null,
   address: null,
   city: null,
@@ -181,7 +181,7 @@ describe("Admin Customer 360 source-lineage display", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("العميل غير موجود في المؤسسة الحالية؛ تم إيقاف عرض ملفه.");
     expect(within(dialog).queryByRole("heading", { name: "مؤسسة الاختبار" })).not.toBeInTheDocument();
     expect(within(dialog).queryByText("اسم جهة الاتصال السري")).not.toBeInTheDocument();
-    expect(within(dialog).queryByText("777000111")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("709094078")).not.toBeInTheDocument();
     expect(mocks.fetchSummary).not.toHaveBeenCalled();
   });
 

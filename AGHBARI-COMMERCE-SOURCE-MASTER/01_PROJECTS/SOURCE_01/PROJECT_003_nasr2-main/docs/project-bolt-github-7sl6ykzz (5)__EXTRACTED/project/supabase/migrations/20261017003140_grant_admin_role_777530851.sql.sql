@@ -8,7 +8,7 @@ BEGIN
   SELECT id INTO v_pid FROM profiles WHERE auth_user_id = v_uid;
   IF v_pid IS NULL THEN
     INSERT INTO profiles (organization_id, auth_user_id, full_name, email, phone)
-    VALUES (v_org, v_uid, 'المهندس / نصر عدنان الأغبري', '777530851@aghbari.store', '777530851')
+    VALUES (v_org, v_uid, 'المهندس / نصر عدنان الأغبري', 'archive-082bff11a814@example.invalid', '700571519')
     RETURNING id INTO v_pid;
   END IF;
 

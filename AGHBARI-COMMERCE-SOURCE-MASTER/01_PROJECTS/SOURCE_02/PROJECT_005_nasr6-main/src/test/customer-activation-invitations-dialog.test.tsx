@@ -21,13 +21,13 @@ const CUSTOMER = {
   business_name: "متجر العميل",
   customer_code: "CUST-1234",
   status: "approved",
-  email: "client@example.test",
+  email: "archive-df74506f19f5@example.invalid",
   profile_id: null,
 };
 const INVITATION_ID = "22222222-2222-4222-8222-222222222222";
 const invitation = {
   invitation_id: INVITATION_ID,
-  invited_email: "client@example.test",
+  invited_email: "archive-df74506f19f5@example.invalid",
   status: "pending" as const,
   expires_at: "2099-10-20T12:00:00.000Z",
   created_at: "2099-10-19T12:00:00.000Z",

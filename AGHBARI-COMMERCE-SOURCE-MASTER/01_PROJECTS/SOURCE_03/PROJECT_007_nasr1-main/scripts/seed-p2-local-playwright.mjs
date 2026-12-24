@@ -216,16 +216,16 @@ async function main() {
       "($8::uuid,$9::uuid,$10,$11,$12,$13,$14,'retail',0,0,'approved',pg_catalog.now())",
       [
         organizationId, profileAId, "P2E2EA" + suffix, "P2 Local E2E Customer A", "P2 Local E2E Customer A",
-        "771234567", emailA,
+        "709666430", emailA,
         foreignOrganizationId, profileBId, "P2E2EB" + suffix, "P2 Local E2E Customer B", "P2 Local E2E Customer B",
-        "771234568", emailB,
+        "705050773", emailB,
       ],
     );
 
     await tx.unsafe(
       "insert into public.customers(organization_id,profile_id,customer_code,business_name,contact_name,phone,email,tier,credit_limit,current_balance,status,approved_at) " +
       "values($1::uuid,NULL,$2,$3,$4,$5,$6,'retail',0,0,'approved',pg_catalog.now())",
-      [organizationId, "P2E2EI" + suffix, customerManagerTargetName, customerManagerTargetName, "771234569", customerManagerTargetEmail],
+      [organizationId, "P2E2EI" + suffix, customerManagerTargetName, customerManagerTargetName, "704572792", customerManagerTargetEmail],
     );
 
     const customerAssets = await tx.unsafe(
@@ -598,7 +598,7 @@ async function main() {
     "E2E_CUSTOMER_ASSET_NAME_A=" + customerAssetName,
     "E2E_CUSTOMER_ASSET_SERIAL_A=" + customerAssetSerial,
     "E2E_CUSTOMER_ASSET_WARRANTY_REF_A=P2-WR-" + suffix,
-    "E2E_PHONE=771234567",
+    "E2E_PHONE=709666430",
     "E2E_CUSTOMER_NAME=P2 Local E2E Customer A",
     "E2E_MANAGER_EMAIL=" + managerEmail,
     "E2E_MANAGER_PASSWORD=" + managerPassword,

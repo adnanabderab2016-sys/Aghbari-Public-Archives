@@ -84,11 +84,11 @@ async function main() {
     const invoiceId = invoices[0].id;
 
     // Every write is rolled back at the end; the suite runs only against CI's isolated PostgreSQL database.
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     await setVisibility({ cards: false, cart: false, orders: false, invoice: false, tier: false });
 
     await db.unsafe("reset role");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
     const items = JSON.stringify([{ product_id: CATALOG_PRODUCT_ID, quantity: 2 }]);
     const hiddenCardPrice = await db.unsafe(
       "select product_id,unit_price from public.get_storefront_product_prices($1::uuid[],1)",
@@ -127,7 +127,7 @@ async function main() {
 
     // A finance-only accountant cannot mutate tenant visibility settings, even via direct table writes.
     await db.unsafe("reset role");
-    await assumeUser(accountant[0].auth_user_id, "ci-accountant@example.test");
+    await assumeUser(accountant[0].auth_user_id, "archive-9320fa42e108@example.invalid");
     let writeRows = [];
     try {
       writeRows = await db.unsafe(
@@ -140,7 +140,7 @@ async function main() {
     assert.equal(writeRows.length, 0, "accountant must not change price-visibility settings");
 
     await db.unsafe("reset role");
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     const settingReadback = await db.unsafe(
       "select value from public.admin_settings where organization_id=$1 and key='show_price_on_cards'",
       [ORG_ID],
@@ -150,7 +150,7 @@ async function main() {
     // Enabling the surfaces must change RPC payloads without client-side prices or stale settings.
     await setVisibility({ cards: true, cart: true, orders: true, invoice: true, tier: true });
     await db.unsafe("reset role");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
     const visibleCardPrice = await db.unsafe(
       "select product_id,unit_price from public.get_storefront_product_prices($1::uuid[],1)",
       [[CATALOG_PRODUCT_ID]],
@@ -186,7 +186,7 @@ async function main() {
       "insert into public.user_roles(profile_id,role) values($1,'manager') on conflict(profile_id,role) do nothing",
       [accountant[0].id],
     );
-    await assumeUser(accountant[0].auth_user_id, "ci-accountant@example.test");
+    await assumeUser(accountant[0].auth_user_id, "archive-9320fa42e108@example.invalid");
     const accountantPrice = await db.unsafe(
       "select unit_price from public.get_storefront_product_prices($1::uuid[],1)",
       [[ACCOUNTANT_PRODUCT_ID]],

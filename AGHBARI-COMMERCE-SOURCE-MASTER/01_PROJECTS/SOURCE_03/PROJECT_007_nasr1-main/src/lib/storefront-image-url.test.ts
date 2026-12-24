@@ -13,8 +13,8 @@ describe("isSafeStorefrontImageUrl", () => {
     expect(isSafeStorefrontImageUrl("not a URL")).toBe(false);
     expect(isSafeStorefrontImageUrl(" https://example.test/item.webp")).toBe(false);
     expect(isSafeStorefrontImageUrl("https://example.test/item.webp ")).toBe(false);
-    expect(isSafeStorefrontImageUrl("https://user:password@example.test/item.webp")).toBe(false);
-    expect(isSafeStorefrontImageUrl("https://user@example.test/item.webp")).toBe(false);
+    expect(isSafeStorefrontImageUrl("https://user:archive-8a3ac2c2b053@example.invalid/item.webp")).toBe(false);
+    expect(isSafeStorefrontImageUrl("https://archive-5d948c5573e1@example.invalid/item.webp")).toBe(false);
   });
 
   it("rejects private and signed URL query parameters without exposing their values", () => {

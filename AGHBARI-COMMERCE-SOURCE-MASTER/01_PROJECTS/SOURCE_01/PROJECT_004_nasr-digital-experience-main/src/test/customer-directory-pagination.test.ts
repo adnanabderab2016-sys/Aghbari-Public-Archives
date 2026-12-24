@@ -180,8 +180,8 @@ describe('customer directory query contract', () => {
     }
     expect(mocks.equals).toContainEqual(['organization_id', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb']);
 
-    await fetchCustomerDirectoryPage({ search: 'Buyer+Ops@example.test' });
-    expect(mocks.filters[1]).toContain('email.ilike.%buyer+ops@example.test%');
+    await fetchCustomerDirectoryPage({ search: 'archive-64739e74f237@example.invalid' });
+    expect(mocks.filters[1]).toContain('email.ilike.%archive-64739e74f237@example.invalid%');
     expect(mocks.filters[1]).not.toContain('status.eq');
   });
 
@@ -189,8 +189,8 @@ describe('customer directory query contract', () => {
     await fetchCustomerDirectoryPage({ search: '@example.com' });
     expect(mocks.filters[0]).toContain('email.ilike.%@example.com%');
 
-    await fetchCustomerDirectoryPage({ search: 'buyer_ops@example.test' });
-    expect(mocks.filters[1]).toContain('email.ilike.%buyer\\_ops@example.test%');
+    await fetchCustomerDirectoryPage({ search: 'archive-172284d6af9e@example.invalid' });
+    expect(mocks.filters[1]).toContain('email.ilike.%buyer\\archive-187fd1fb9254@example.invalid%');
 
     await fetchCustomerDirectoryPage({ search: 'gmail.com' });
     expect(mocks.filters[2]).toContain('email.ilike.%gmail.com%');

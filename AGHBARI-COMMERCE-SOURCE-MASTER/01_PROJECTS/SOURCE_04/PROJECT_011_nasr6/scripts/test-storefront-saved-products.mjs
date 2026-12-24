@@ -63,8 +63,8 @@ async function main() {
   assert.equal(fixture[0].second_org, organizationId, "second actor must have an active profile in the same tenant");
   assert.notEqual(fixture[0].other_product_org, organizationId, "cross-tenant fixture product must belong to another tenant");
 
-  await setIdentity(firstClient, staffAuthUserId, "admin@aghbari.ye");
-  await setIdentity(secondClient, secondAuthUserId, "ci-customer-two@example.test");
+  await setIdentity(firstClient, staffAuthUserId, "archive-4a29d8d87a0f@example.invalid");
+  await setIdentity(secondClient, secondAuthUserId, "archive-0b6eb3728192@example.invalid");
 
   // RPC desired-state commands are idempotent under duplicate requests.
   const added = await savedState(firstClient, productId, true);

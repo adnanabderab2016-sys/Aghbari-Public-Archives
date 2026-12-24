@@ -56,7 +56,7 @@ describe("Onyx Pro live warehouse projection", () => {
       name: "المستودع الرئيسي",
       address: "عنوان داخلي",
       manager_name: "أمين المخزن",
-      phone: "777000000",
+      phone: "703463998",
     };
     const row = mapOnyxProWarehouseRecord(warehouse);
     expect(row).toEqual({
@@ -200,8 +200,8 @@ describe("Onyx Pro live export projections", () => {
       id: "0ad225f2-0f42-4c72-9479-c50be6c9a7be",
       business_name: "مؤسسة الاختبار",
       contact_name: "جهة الاتصال",
-      phone: "777000000",
-      email: "buyer@example.invalid",
+      phone: "703463998",
+      email: "archive-510ef33b0c28@example.invalid",
       customer_code: "0007",
       tier: "wholesale",
       current_balance: 15000,
@@ -215,7 +215,7 @@ describe("Onyx Pro live export projections", () => {
     expect(row.customer_id).toBe(customer.id);
     expect(row.customer_code).toBe("0007");
     expect(row.customer_name).toBe("مؤسسة الاختبار");
-    expect(row.phone).toBe("777000000");
+    expect(row.phone).toBe("703463998");
     expect(row.price_level_code).toBe("wholesale");
     expect(row.customer_status).toBe("approved");
     expect(Object.keys(row)).not.toContain("current_balance");

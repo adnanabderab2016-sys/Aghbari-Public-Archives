@@ -36,7 +36,7 @@ describe("interactive customer phone registration", () => {
     fireEvent.click(screen.getByRole("button", { name: "تأكيد رقم الهاتف" }));
 
     await waitFor(() => {
-      expect(authMocks.verifyPhoneSignup).toHaveBeenCalledWith("+967712345678", "123456");
+      expect(authMocks.verifyPhoneSignup).toHaveBeenCalledWith("+967708253595", "123456");
     });
   });
 });

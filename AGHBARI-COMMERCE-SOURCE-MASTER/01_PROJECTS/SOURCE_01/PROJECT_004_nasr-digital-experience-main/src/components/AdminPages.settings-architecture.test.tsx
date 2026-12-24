@@ -24,7 +24,7 @@ function renderForRoles(roles: string[]) {
     user: {
       id: "test-auth-user",
       profileId: "test-profile",
-      email: "test@example.invalid",
+      email: "archive-852e7b941ea2@example.invalid",
       name: "اختبار الصلاحيات",
       roles,
       isStaff: roles.some((role) => ["admin", "manager", "staff", "accountant"].includes(role)),
@@ -71,7 +71,7 @@ describe("observability architecture route is not duplicated in general settings
     let currentProfile = {
       profile_id: "manager-profile",
       full_name: "موظف المخزن",
-      email: "warehouse@example.invalid",
+      email: "archive-c35bc5d32167@example.invalid",
       is_active: true,
       roles: currentRoles,
     };
@@ -110,7 +110,7 @@ describe("observability architecture route is not duplicated in general settings
       return { data: null, error: { message: "Unexpected RPC: " + functionName } };
     });
     vi.mocked(useAuth).mockReturnValue({
-      user: { id: "test-auth-user", profileId: "test-profile", email: "test@example.invalid", name: "اختبار الصلاحيات", roles: ["admin"], isStaff: true },
+      user: { id: "test-auth-user", profileId: "test-profile", email: "archive-852e7b941ea2@example.invalid", name: "اختبار الصلاحيات", roles: ["admin"], isStaff: true },
     } as ReturnType<typeof useAuth>);
     vi.mocked(useFetch).mockReturnValue({ data: [{ key: "store_name", value: "متجر الأغبري" }], loading: false, error: null, refetch: vi.fn() } as never);
     const view = render(<SettingsPage onNotice={onNotice} />);
@@ -144,14 +144,14 @@ describe("observability architecture route is not duplicated in general settings
             {
               profile_id: "manager-profile",
               full_name: "موظف المخزن",
-              email: "warehouse@example.invalid",
+              email: "archive-c35bc5d32167@example.invalid",
               is_active: true,
               roles: ["manager"],
             },
             {
               profile_id: "customer-profile",
               full_name: "عميل منفصل",
-              email: "customer@example.invalid",
+              email: "archive-404c821f1a9a@example.invalid",
               is_active: true,
               roles: ["customer"],
             },

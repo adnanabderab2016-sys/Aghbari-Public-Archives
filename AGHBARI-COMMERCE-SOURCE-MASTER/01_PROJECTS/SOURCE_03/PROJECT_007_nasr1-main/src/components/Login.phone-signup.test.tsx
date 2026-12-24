@@ -34,7 +34,7 @@ describe("customer phone registration UI integration", () => {
 
     expect(source).toContain('const isPhone = (mode === "login" || mode === "register") && phoneLogin;');
     expect(source).toContain('type={isPhone ? "tel" : "email"}');
-    expect(source).toContain('placeholder={isPhone ? "+967 7xxxxxxxx أو 7xxxxxxxx" : "name@example.com"}');
+    expect(source).toContain('placeholder={isPhone ? "+967 7xxxxxxxx أو 7xxxxxxxx" : "archive-7b17fb0bd173@example.invalid"}');
     expect(source).toContain("phoneLogin ? 'phone' : 'email'");
     expect(source).toContain("useState(initialMode === 'register')");
     expect(source).toContain("businessName");

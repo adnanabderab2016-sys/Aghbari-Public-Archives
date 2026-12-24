@@ -10,8 +10,8 @@ describe("buildCustomerPricingSearchFilter", () => {
   });
 
   it("escapes SQL LIKE wildcards in email-like searches", () => {
-    const filter = buildCustomerPricingSearchFilter("user_name@example.com");
-    expect(filter).toContain("email.ilike.%user\\_name@example.com%");
+    const filter = buildCustomerPricingSearchFilter("archive-8a4f414c0197@example.invalid");
+    expect(filter).toContain("email.ilike.%user\\archive-aba1e2883f6e@example.invalid%");
     expect(filter?.split(",")).toHaveLength(5);
   });
 

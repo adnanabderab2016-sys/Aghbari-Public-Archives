@@ -100,10 +100,10 @@ async function main() {
     organizationId, [customerOneProfileId, customerTwoProfileId],
   ]);
 
-  await setIdentity(first, customerOneAuthId, "ci-customer-one@example.test");
-  await setIdentity(firstConcurrent, customerOneAuthId, "ci-customer-one@example.test");
-  await setIdentity(second, customerTwoAuthId, "ci-customer-two@example.test");
-  await setIdentity(staff, staffAuthId, "admin@aghbari.ye");
+  await setIdentity(first, customerOneAuthId, "archive-52c22cf72803@example.invalid");
+  await setIdentity(firstConcurrent, customerOneAuthId, "archive-52c22cf72803@example.invalid");
+  await setIdentity(second, customerTwoAuthId, "archive-0b6eb3728192@example.invalid");
+  await setIdentity(staff, staffAuthId, "archive-4a29d8d87a0f@example.invalid");
 
   const firstSnapshot = await syncCart(first, [{ product_id: productId, quantity: 2 }]);
   assert.deepEqual(firstSnapshot.items, [{ product_id: productId, quantity: 2 }], "first sync persists the requested customer line");

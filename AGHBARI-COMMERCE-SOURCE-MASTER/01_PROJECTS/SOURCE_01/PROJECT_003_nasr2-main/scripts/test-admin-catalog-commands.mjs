@@ -121,7 +121,7 @@ async function cleanup() {
     [org],
   ).catch((cleanupError) => { process.stderr.write("[admin-catalog-commands] fixture cleanup failed: " + String(cleanupError) + "\n"); });
   await root.unsafe(
-    "delete from public.profiles where email='ci-p1-foreign-profile@example.test'",
+    "delete from public.profiles where email='archive-edd1a9177ebe@example.invalid'",
     [],
   ).catch((cleanupError) => { process.stderr.write("[admin-catalog-commands] fixture cleanup failed: " + String(cleanupError) + "\n"); });
   await root.unsafe(
@@ -180,13 +180,13 @@ async function main() {
   ))[0].id;
   const foreignProfile = (await root.unsafe(
     "insert into public.profiles(organization_id,full_name,email,is_active) " +
-      "values($1,'CI P1 foreign profile','ci-p1-foreign-profile@example.test',true) returning id",
+      "values($1,'CI P1 foreign profile','archive-edd1a9177ebe@example.invalid',true) returning id",
     [otherOrg],
   ))[0].id;
 
 
-  await ident(admin, adminAuth, "admin@aghbari.ye");
-  await ident(customer, customerAuth, "customer@example.test");
+  await ident(admin, adminAuth, "archive-4a29d8d87a0f@example.invalid");
+  await ident(customer, customerAuth, "archive-06c3645baad7@example.invalid");
 
   const tierChange = await rpc(admin,
     "select public.set_admin_customer_tier($1::uuid,$2::text,$3::text,$4::text) result",
@@ -578,7 +578,7 @@ async function main() {
 
   // Four independent authenticated PostgreSQL sessions race the same staff-order idempotency key.
   // Exactly one must create a row; all other callers must replay that same committed order.
-  await Promise.all(raceConnections.map((connection) => ident(connection, adminAuth, "admin@aghbari.ye")));
+  await Promise.all(raceConnections.map((connection) => ident(connection, adminAuth, "archive-4a29d8d87a0f@example.invalid")));
   const raceItems = [{ product_id: created.id, quantity: 2 }];
   const racePayload = (connection) => [
     localCustomer,
@@ -636,7 +636,7 @@ async function main() {
   await assert.rejects(
     () => root.unsafe(
       "insert into public.customer_company_invitations(organization_id,customer_id,invited_email,member_role,token_hash,expires_at) " +
-        "values($1,$2,'foreign@example.test','buyer',$3,now()+interval '1 day')",
+        "values($1,$2,'archive-9248b2902ec3@example.invalid','buyer',$3,now()+interval '1 day')",
       [org, foreignCustomer, "a".repeat(32)],
     ),
     /tenant_integrity_company_invitations_customer_org_fk/i,
@@ -645,7 +645,7 @@ async function main() {
   await assert.rejects(
     () => root.unsafe(
       "insert into public.customer_activation_invitations(organization_id,customer_id,invited_email,token_hash,expires_at) " +
-        "values($1,$2,'foreign@example.test',$3,now()+interval '1 day')",
+        "values($1,$2,'archive-9248b2902ec3@example.invalid',$3,now()+interval '1 day')",
       [org, foreignCustomer, "b".repeat(64)],
     ),
     /tenant_integrity_activation_invitations_customer_org_fk/i,
@@ -1030,8 +1030,8 @@ async function main() {
 
   // The nested acceptance helper resets SET ROLE on shared connections. Re-establish the
   // authenticated JWT/session before any following RLS assertions; never probe with postgres.
-  await ident(admin, adminAuth, "admin@aghbari.ye");
-  await ident(customer, customerAuth, "customer@example.test");
+  await ident(admin, adminAuth, "archive-4a29d8d87a0f@example.invalid");
+  await ident(customer, customerAuth, "archive-06c3645baad7@example.invalid");
 
   // Prove the dedicated customer_manager role gets a server-scoped, non-financial directory,
   // can run only the audited customer commands, and cannot read the base table or manage staff roles.
@@ -1076,7 +1076,7 @@ async function main() {
       "customer-manager directory must not expose another organization's customer");
     // Re-establish authenticated role after the directory RPC before probing row visibility;
     // the nested acceptance helper may reset session role on the shared client.
-    await ident(admin, adminAuth, "admin@aghbari.ye");
+    await ident(admin, adminAuth, "archive-4a29d8d87a0f@example.invalid");
     // Pin the exact role and RLS evaluation context so a privileged connection cannot
     // accidentally make this an ineffective authorization test.
     const managerSecurityContext = (await admin.unsafe(

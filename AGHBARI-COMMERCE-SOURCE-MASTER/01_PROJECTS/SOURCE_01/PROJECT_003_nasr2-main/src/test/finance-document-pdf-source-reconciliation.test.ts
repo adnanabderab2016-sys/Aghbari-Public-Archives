@@ -188,7 +188,7 @@ describe("finance PDF source integration — authoritative financial rendering",
       },
       [{
         ...lines[0],
-        unit_price: "765432109.87",
+        unit_price: "703723706.87",
         line_total: "1530864219.74",
       }],
       { ...customer, tier_label: "PRIVATE-TIER-SENTINEL" },

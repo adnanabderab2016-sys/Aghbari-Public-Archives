@@ -97,8 +97,8 @@ const PROFILE = {
   status: "approved" as const,
   business_name: "شركة الاختبار للتجارة",
   contact_name: "مسؤول الاختبار",
-  phone: "777123456",
-  email: "account@example.test",
+  phone: "704229518",
+  email: "archive-61cd593fb1d5@example.invalid",
   updated_at: "2026-12-07T00:00:00.000Z",
 };
 

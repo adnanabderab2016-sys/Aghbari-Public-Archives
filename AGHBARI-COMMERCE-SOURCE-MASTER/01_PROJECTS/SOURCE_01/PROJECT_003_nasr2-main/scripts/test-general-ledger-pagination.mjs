@@ -28,7 +28,7 @@ async function assumeAdmin() {
   await db.unsafe("select set_config('request.jwt.claims',$1,true)", [
     JSON.stringify({
       sub: adminAuthUserId,
-      email: "admin@aghbari.ye",
+      email: "archive-4a29d8d87a0f@example.invalid",
       role: "authenticated",
       session_id: sessionId,
     }),

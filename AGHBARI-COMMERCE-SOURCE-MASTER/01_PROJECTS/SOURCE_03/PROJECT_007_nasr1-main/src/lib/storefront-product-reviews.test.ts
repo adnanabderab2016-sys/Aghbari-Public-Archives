@@ -24,7 +24,7 @@ describe("storefront product review response contracts", () => {
         created_at: createdAt,
         verified_purchase: true,
         customer_name: "اسم خاص",
-        email: "private@example.test",
+        email: "archive-f0b5dcefb36a@example.invalid",
         order_id: "private-order",
         organization_id: "foreign-tenant",
       }],
@@ -43,7 +43,7 @@ describe("storefront product review response contracts", () => {
         verifiedPurchase: true,
       }],
     });
-    expect(JSON.stringify(normalized)).not.toContain("private@example.test");
+    expect(JSON.stringify(normalized)).not.toContain("archive-f0b5dcefb36a@example.invalid");
     expect(JSON.stringify(normalized)).not.toContain("foreign-tenant");
     expect(JSON.stringify(normalized)).not.toContain("private-order");
   });
@@ -106,7 +106,7 @@ describe("storefront product review response contracts", () => {
         updated_at: createdAt,
         customer_id: "must-not-be-kept",
         organization_id: "must-not-be-kept",
-        email: "must-not-be-kept@example.test",
+        email: "archive-4ecab66fce67@example.invalid",
       },
     });
 

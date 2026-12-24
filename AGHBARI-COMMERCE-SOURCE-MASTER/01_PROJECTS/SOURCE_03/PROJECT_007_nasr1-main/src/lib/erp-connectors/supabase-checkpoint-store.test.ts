@@ -62,7 +62,7 @@ const record: ErpCanonicalRecord = {
 describe("SupabaseErpSyncCheckpointStore", () => {
   it("validates server-only connection settings and the encryption key", () => {
     expect(() => new SupabaseErpSyncCheckpointStore({
-      supabaseUrl: "https://user:password@example.test",
+      supabaseUrl: "https://user:archive-8a3ac2c2b053@example.invalid",
       serviceRoleKey: SERVICE_ROLE_KEY,
       cursorEncryptionKey: CURSOR_KEY,
     })).toThrowError(/عنوان Supabase/);

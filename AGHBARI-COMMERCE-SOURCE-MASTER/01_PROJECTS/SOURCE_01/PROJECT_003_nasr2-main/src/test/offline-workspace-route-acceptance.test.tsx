@@ -96,7 +96,7 @@ describe("offline workspace real-route acceptance", () => {
     mocks.user = {
       id: PROFILE_ID,
       profileId: PROFILE_ID,
-      email: "offline-customer@example.test",
+      email: "archive-6b04d2e7bfb2@example.invalid",
       name: "عميل اختبار",
       roles: ["customer"],
       isStaff: false,
@@ -239,7 +239,7 @@ describe("offline workspace real-route acceptance", () => {
     mocks.user = {
       id: "auth-user-b",
       profileId: otherProfileId,
-      email: "offline-customer-b@example.test",
+      email: "archive-4ed046a440e2@example.invalid",
       name: "عميل اختبار ب",
       roles: ["customer"],
       isStaff: false,

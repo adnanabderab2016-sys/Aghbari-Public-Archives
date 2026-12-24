@@ -16,7 +16,7 @@ describe("P1 device-session local fixture endpoint guard", () => {
 
   it.each([
     ["remote Supabase API", "https://example.supabase.co", DEFAULT_DATABASE],
-    ["non-loopback database", API, "postgresql://postgres:secret@db.example.test:55432/postgres"],
+    ["non-loopback database", API, "postgresql://postgres:archive-743a2f404b21@example.invalid:55432/postgres"],
     ["unexpected database port", API, "postgresql://postgres:secret@127.0.0.1:55433/postgres"],
     ["database URL without the expected database", API, "postgresql://postgres:secret@127.0.0.1:55432/other"],
     ["API on a different port", "http://127.0.0.1:54322", DEFAULT_DATABASE],

@@ -464,7 +464,7 @@ describe("customer retention daily decision integration", () => {
   });
 
   it("keeps short customer references out of decision display text", () => {
-    const phoneLikeReference = "777123456";
+    const phoneLikeReference = "704229518";
     const queue = buildCustomerRetentionActionQueue(build([
       customer(phoneLikeReference, 0, 1, "2026-07-01T12:00:00.000Z"),
     ], []));

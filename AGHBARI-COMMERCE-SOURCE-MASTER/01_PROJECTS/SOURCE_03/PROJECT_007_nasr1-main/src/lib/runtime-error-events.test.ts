@@ -41,7 +41,7 @@ describe("runtime error events client", () => {
 
   it("rejects malformed rows and never returns partial untrusted data", async () => {
     rpc.mockResolvedValue({
-      data: { items: [{ ...event, raw_message: "customer@example.test", id: "not-a-uuid" }], total: 1, limit: 50, offset: 0, read_at: now },
+      data: { items: [{ ...event, raw_message: "archive-06c3645baad7@example.invalid", id: "not-a-uuid" }], total: 1, limit: 50, offset: 0, read_at: now },
       error: null,
     });
     await expect(fetchAdminRuntimeErrorEvents()).rejects.toThrow("سجلاً غير صالح");

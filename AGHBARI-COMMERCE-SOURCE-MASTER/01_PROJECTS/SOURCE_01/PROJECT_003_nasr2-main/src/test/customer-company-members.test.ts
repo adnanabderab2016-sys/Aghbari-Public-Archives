@@ -18,7 +18,7 @@ const INVITATION_TOKEN_B = "b".repeat(64);
 const DEFAULT_INVITATION_RESPONSE = {
   data: {
     invitation_id: INVITE,
-    invited_email: "buyer@example.test",
+    invited_email: "archive-f979a1713bf6@example.invalid",
     member_role: "buyer",
     invitation_token: INVITATION_TOKEN_A,
     expires_at: "2099-10-22T00:00:00Z",
@@ -53,10 +53,10 @@ describe("company membership invitation contract", () => {
   });
 
   it("creates an invitation without client-supplied tenant/customer identifiers", async () => {
-    await expect(createCompanyInvitation(" Buyer@Example.Test ", "buyer"))
-      .resolves.toMatchObject({ invited_email: "buyer@example.test", member_role: "buyer" });
+    await expect(createCompanyInvitation(" archive-f979a1713bf6@example.invalid ", "buyer"))
+      .resolves.toMatchObject({ invited_email: "archive-f979a1713bf6@example.invalid", member_role: "buyer" });
     expect(mocks.rpc).toHaveBeenCalledWith("create_customer_company_invitation", {
-      p_email: "buyer@example.test",
+      p_email: "archive-f979a1713bf6@example.invalid",
       p_member_role: "buyer",
     });
     expect(JSON.stringify(mocks.rpc.mock.calls[0])).not.toMatch(/organization_id|customer_id/);
@@ -67,14 +67,14 @@ describe("company membership invitation contract", () => {
       mocks.rpc.mockResolvedValueOnce({
         data: {
           invitation_id: INVITE,
-          invited_email: "buyer@example.test",
+          invited_email: "archive-f979a1713bf6@example.invalid",
           member_role: "buyer",
           invitation_token: INVITATION_TOKEN_A,
           expires_at,
         },
         error: null,
       });
-      await expect(createCompanyInvitation("buyer@example.test", "buyer"))
+      await expect(createCompanyInvitation("archive-f979a1713bf6@example.invalid", "buyer"))
         .rejects.toThrow("موعد انتهاء مستقبلي");
     }
   });
@@ -82,7 +82,7 @@ describe("company membership invitation contract", () => {
   it("rejects malformed email and roles before RPC", async () => {
     await expect(createCompanyInvitation("bad-email", "buyer"))
       .rejects.toThrow("بريدًا إلكترونيًا صحيحًا");
-    await expect(createCompanyInvitation("buyer@example.test", "owner" as never))
+    await expect(createCompanyInvitation("archive-f979a1713bf6@example.invalid", "owner" as never))
       .rejects.toThrow("دور عضو الشركة غير صالح");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });

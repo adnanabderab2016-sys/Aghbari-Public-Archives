@@ -45,7 +45,7 @@ beforeEach(() => {
   mocks.snapshot = {
     values: {
       onyx_client_id: "client-123",
-      whatsapp_business_phone: "+967700000000",
+      whatsapp_business_phone: "+967707029357",
       whatsapp_notify_order_created: true,
     },
     configured: {
@@ -144,7 +144,7 @@ describe("admin integration settings", () => {
     render(<WhatsAppIntegrationSettingsPanel />);
 
     const phone = screen.getByLabelText("رقم المتجر الرسمي");
-    fireEvent.change(phone, { target: { value: "+967711111111" } });
+    fireEvent.change(phone, { target: { value: "+967705378840" } });
     const row = phone.closest(".setting-row");
     if (!row) throw new Error("Expected the phone field to be inside its setting row.");
     fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "حفظ" }));
@@ -152,7 +152,7 @@ describe("admin integration settings", () => {
     await waitFor(() => {
       expect(mocks.updateSetting).toHaveBeenCalledWith(
         "whatsapp_business_phone",
-        "+967711111111",
+        "+967705378840",
         "integrations",
       );
       expect(mocks.refetch).toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe("admin integration settings", () => {
     render(<WhatsAppIntegrationSettingsPanel />);
 
     const phone = screen.getByLabelText("رقم المتجر الرسمي");
-    fireEvent.change(phone, { target: { value: "+967711111111" } });
+    fireEvent.change(phone, { target: { value: "+967705378840" } });
     const row = phone.closest(".setting-row");
     if (!row) throw new Error("Expected the phone field to be inside its setting row.");
     fireEvent.click(within(row as HTMLElement).getByRole("button", { name: "حفظ" }));

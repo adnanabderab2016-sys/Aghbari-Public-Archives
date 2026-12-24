@@ -57,7 +57,7 @@ afterEach(() => cleanup());
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.useAuth.mockReturnValue({
-    user: { id: "auth-user", profileId: version.createdByProfileId, email: "admin@example.test", name: "Admin", roles: ["admin"], isStaff: true },
+    user: { id: "auth-user", profileId: version.createdByProfileId, email: "archive-a5f52d14c3fc@example.invalid", name: "Admin", roles: ["admin"], isStaff: true },
     sessionRevision: 1,
     loading: false,
     ready: true,
@@ -76,7 +76,7 @@ describe("PromptGovernancePanel", () => {
 
   it("hides prompt controls from manager even though the settings workspace may allow the manager role", () => {
     mocks.useAuth.mockReturnValue({
-      user: { id: "manager-user", profileId: "manager-profile", email: "manager@example.test", name: "Manager", roles: ["manager"], isStaff: true },
+      user: { id: "manager-user", profileId: "manager-profile", email: "archive-efc4c38ccdde@example.invalid", name: "Manager", roles: ["manager"], isStaff: true },
       sessionRevision: 1,
       loading: false,
       ready: true,
@@ -118,7 +118,7 @@ describe("PromptGovernancePanel", () => {
 
   it("shows the third-party activation gate when the current admin created or approved the version", async () => {
     mocks.useAuth.mockReturnValue({
-      user: { id: "auth-user", profileId: "other-checker", email: "checker@example.test", name: "Checker", roles: ["admin"], isStaff: true },
+      user: { id: "auth-user", profileId: "other-checker", email: "archive-debfd86bae2b@example.invalid", name: "Checker", roles: ["admin"], isStaff: true },
       sessionRevision: 1,
       loading: false,
       ready: true,
@@ -184,7 +184,7 @@ describe("PromptGovernancePanel", () => {
       occurredAt: "2026-11-14T00:05:00.000Z",
     }]);
     mocks.useAuth.mockReturnValue({
-      user: { id: "auth-user", profileId: "00000000-0000-4000-8000-000000000040", email: "admin@example.test", name: "Admin", roles: ["admin"], isStaff: true },
+      user: { id: "auth-user", profileId: "00000000-0000-4000-8000-000000000040", email: "archive-a5f52d14c3fc@example.invalid", name: "Admin", roles: ["admin"], isStaff: true },
       sessionRevision: 1,
       loading: false,
       ready: true,

@@ -12,7 +12,7 @@ const organizationId = "a0000000-0000-0000-0000-000000000001";
 const adminAuthUserId = "33333333-3333-4333-8333-333333333333";
 const adminProfileId = "f0000000-0000-0000-0000-000000000001";
 const warehouseId = "d0000000-0000-0000-0000-000000000001";
-const email = "admin@aghbari.ye";
+const email = "archive-4a29d8d87a0f@example.invalid";
 const notes = "CI stock-count start audit acceptance";
 const idempotencyKey = "ci-stock-count-audit-" + randomUUID();
 

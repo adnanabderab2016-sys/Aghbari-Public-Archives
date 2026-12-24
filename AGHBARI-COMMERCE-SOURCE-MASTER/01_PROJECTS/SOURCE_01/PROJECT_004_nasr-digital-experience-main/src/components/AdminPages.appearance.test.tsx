@@ -29,7 +29,7 @@ function renderForRoles(roles: string[], onNotice = vi.fn()) {
     user: {
       id: "appearance-test-user",
       profileId: "appearance-test-profile",
-      email: "appearance@example.invalid",
+      email: "archive-e59a62a0415e@example.invalid",
       name: "اختبار المظهر",
       roles,
       isStaff: roles.some((role) => ["admin", "manager", "staff", "accountant"].includes(role)),

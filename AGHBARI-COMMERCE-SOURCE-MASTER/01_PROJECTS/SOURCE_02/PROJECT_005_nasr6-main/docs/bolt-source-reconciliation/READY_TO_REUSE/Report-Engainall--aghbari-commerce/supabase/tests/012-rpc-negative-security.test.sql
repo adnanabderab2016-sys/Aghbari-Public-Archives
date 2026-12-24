@@ -4,8 +4,8 @@ create extension if not exists pgtap with schema extensions;
 select plan(9);
 
 insert into auth.users(id,email) values
-  ('33333333-3333-4333-8333-333333333333','sec-a-customer@test.local'),
-  ('44444444-4444-4444-8444-444444444444','sec-a-admin@test.local');
+  ('33333333-3333-4333-8333-333333333333','archive-42a51d28844d@example.invalid'),
+  ('44444444-4444-4444-8444-444444444444','archive-4ea546b24fc4@example.invalid');
 insert into public.organizations(id,name) values
   ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Security Tenant A');
 insert into public.customers(id,organization_id,name,tier) values

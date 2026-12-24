@@ -22,8 +22,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("organization staff invitation RPC contract", () => {
   it("normalizes and bounds email before sending it to the server", () => {
-    expect(normalizeStaffInvitationEmail("  Worker@Example.Invalid  "))
-      .toBe("worker@example.invalid");
+    expect(normalizeStaffInvitationEmail("  archive-3f5e2b94005b@example.invalid  "))
+      .toBe("archive-3f5e2b94005b@example.invalid");
     expect(() => normalizeStaffInvitationEmail("not-an-email")).toThrow();
     expect(() => normalizeStaffInvitationEmail("a".repeat(250) + "@example.invalid"))
       .toThrow();
@@ -33,7 +33,7 @@ describe("organization staff invitation RPC contract", () => {
     vi.mocked(supabase.rpc).mockResolvedValue({
       data: {
         invitation_id: invitationId,
-        invited_email: "worker@example.invalid",
+        invited_email: "archive-3f5e2b94005b@example.invalid",
         invited_role: "staff",
         token,
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
@@ -42,13 +42,13 @@ describe("organization staff invitation RPC contract", () => {
     } as never);
 
     const result = await createOrganizationStaffInvitation(
-      " Worker@Example.Invalid ",
+      " archive-3f5e2b94005b@example.invalid ",
       "staff",
       24,
     );
 
     expect(supabase.rpc).toHaveBeenCalledWith("create_organization_staff_invitation", {
-      p_email: "worker@example.invalid",
+      p_email: "archive-3f5e2b94005b@example.invalid",
       p_role: "staff",
       p_expires_hours: 24,
     });
@@ -60,7 +60,7 @@ describe("organization staff invitation RPC contract", () => {
     vi.mocked(supabase.rpc).mockResolvedValue({
       data: {
         invitation_id: invitationId,
-        invited_email: "worker@example.invalid",
+        invited_email: "archive-3f5e2b94005b@example.invalid",
         invited_role: "admin",
         token: "short",
         expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
@@ -69,7 +69,7 @@ describe("organization staff invitation RPC contract", () => {
     } as never);
 
     await expect(
-      createOrganizationStaffInvitation("worker@example.invalid", "staff", 1),
+      createOrganizationStaffInvitation("archive-3f5e2b94005b@example.invalid", "staff", 1),
     ).rejects.toThrow();
   });
 
@@ -78,7 +78,7 @@ describe("organization staff invitation RPC contract", () => {
       data: {
         invitation_id: invitationId,
         profile_id: profileId,
-        email: "worker@example.invalid",
+        email: "archive-3f5e2b94005b@example.invalid",
         role: "staff",
         status: "pending",
         replayed: true,
@@ -97,7 +97,7 @@ describe("organization staff invitation RPC contract", () => {
     vi.mocked(supabase.rpc)
       .mockResolvedValueOnce({ data: [{ ...{
         invitation_id: invitationId,
-        invited_email: "worker@example.invalid",
+        invited_email: "archive-3f5e2b94005b@example.invalid",
         invited_role: "admin",
         status: "pending",
         expires_at: new Date().toISOString(),

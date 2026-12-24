@@ -106,7 +106,7 @@ export async function runOrderInputHardeningAcceptance({
     addressId = addresses[0].id;
 
     await customer.unsafe("reset role");
-    await setIdentity(customer, customerAuth, "ci-customer-one@example.test");
+    await setIdentity(customer, customerAuth, "archive-52c22cf72803@example.invalid");
 
     const customerCases = [
       {
@@ -192,7 +192,7 @@ export async function runOrderInputHardeningAcceptance({
     }
 
     await admin.unsafe("reset role");
-    await setIdentity(admin, adminAuth, "admin@aghbari.ye");
+    await setIdentity(admin, adminAuth, "archive-4a29d8d87a0f@example.invalid");
 
     const staffCases = [
       {
@@ -295,7 +295,7 @@ export async function runOrderInputHardeningAcceptance({
     quantityPolicyOverridden = true;
 
     await customer.unsafe("reset role");
-    await setIdentity(customer, customerAuth, "ci-customer-one@example.test");
+    await setIdentity(customer, customerAuth, "archive-52c22cf72803@example.invalid");
     const customerPolicyCases = [
       { name: "quantity below minimum order quantity", key: customerKey("below-moq"), items: itemsFor(activeProductId, 1) },
       { name: "quantity violates pack multiple", key: customerKey("bad-pack-multiple"), items: itemsFor(activeProductId, 3) },
@@ -309,7 +309,7 @@ export async function runOrderInputHardeningAcceptance({
     }
 
     await admin.unsafe("reset role");
-    await setIdentity(admin, adminAuth, "admin@aghbari.ye");
+    await setIdentity(admin, adminAuth, "archive-4a29d8d87a0f@example.invalid");
     const staffPolicyCases = [
       { name: "quantity below minimum order quantity", key: staffKey("below-moq"), items: itemsFor(activeProductId, 1) },
       { name: "quantity violates pack multiple", key: staffKey("bad-pack-multiple"), items: itemsFor(activeProductId, 3) },

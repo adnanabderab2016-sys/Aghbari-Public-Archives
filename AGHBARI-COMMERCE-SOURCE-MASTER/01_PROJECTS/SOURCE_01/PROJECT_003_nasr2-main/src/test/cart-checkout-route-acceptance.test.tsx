@@ -126,7 +126,7 @@ vi.mock("@/lib/supabase", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "checkout-route@example.test",
+  email: "archive-665cb24fe32d@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -376,7 +376,7 @@ describe("customer cart and checkout real route acceptance", () => {
     const phone = host?.querySelector<HTMLInputElement>('input[placeholder="7XX XXX XXX"]');
     expect(phone).toBeTruthy();
     await act(async () => {
-      fireEvent.change(phone!, { target: { value: "777777777" } });
+      fireEvent.change(phone!, { target: { value: "702511162" } });
     });
     await flush();
 
@@ -406,7 +406,7 @@ describe("customer cart and checkout real route acceptance", () => {
     const firstPhone = host?.querySelector<HTMLInputElement>('input[placeholder="7XX XXX XXX"]');
     expect(firstPhone).toBeTruthy();
     await act(async () => {
-      fireEvent.change(firstPhone!, { target: { value: "777777777" } });
+      fireEvent.change(firstPhone!, { target: { value: "702511162" } });
     });
     await flush();
     await clickButtonContaining("تأكيد الطلب");
@@ -423,7 +423,7 @@ describe("customer cart and checkout real route acceptance", () => {
     const recoveredPhone = host?.querySelector<HTMLInputElement>('input[placeholder="7XX XXX XXX"]');
     expect(recoveredPhone?.disabled).toBe(false);
     await act(async () => {
-      fireEvent.change(recoveredPhone!, { target: { value: "771111111" } });
+      fireEvent.change(recoveredPhone!, { target: { value: "704189187" } });
     });
     await flush();
     const savesBeforeDifferentPayload = vi.mocked(saveCustomerCart).mock.calls.length;
@@ -435,7 +435,7 @@ describe("customer cart and checkout real route acceptance", () => {
     expect(host?.textContent).not.toContain("SO-TEST-001");
 
     await act(async () => {
-      fireEvent.change(recoveredPhone!, { target: { value: "777777777" } });
+      fireEvent.change(recoveredPhone!, { target: { value: "702511162" } });
     });
     await flush();
     await clickButtonContaining("تأكيد الطلب");
@@ -452,7 +452,7 @@ describe("customer cart and checkout real route acceptance", () => {
     const phone = host?.querySelector<HTMLInputElement>('input[placeholder="7XX XXX XXX"]');
     expect(phone).toBeTruthy();
     await act(async () => {
-      fireEvent.change(phone!, { target: { value: "777777777" } });
+      fireEvent.change(phone!, { target: { value: "702511162" } });
     });
     await flush();
 

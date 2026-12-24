@@ -655,8 +655,8 @@ describe("production intelligence workspace inventory screens", () => {
     mocks.fetchDecisionAssignees.mockResolvedValue({
       ok: true,
       items: [
-        { profileId: "22222222-2222-4222-8222-222222222222", fullName: "مدير المالية", email: "finance@example.test", roles: ["admin"] },
-        { profileId: staffId, fullName: "مسؤول المخزون", email: "stock@example.test", roles: ["staff", "warehouse"] },
+        { profileId: "22222222-2222-4222-8222-222222222222", fullName: "مدير المالية", email: "archive-96b2bbb1d5ae@example.invalid", roles: ["admin"] },
+        { profileId: staffId, fullName: "مسؤول المخزون", email: "archive-098197d966c2@example.invalid", roles: ["staff", "warehouse"] },
       ],
     });
     mocks.commandOutcome.mockResolvedValue({ ok: true, duplicate: false, outcome: assigned });

@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe("privacy-minimized runtime error reporting", () => {
   it("sends only allowlisted metadata and excludes message, stack and arbitrary context", async () => {
-    const error = new TypeError("Bearer private-token customer@example.test");
+    const error = new TypeError("Bearer private-token archive-06c3645baad7@example.invalid");
     reportRuntimeError(error, { boundary: "tanstack_root_error_component" });
     await Promise.resolve();
     expect(rpc).toHaveBeenCalledWith("record_runtime_error_event", {
@@ -24,7 +24,7 @@ describe("privacy-minimized runtime error reporting", () => {
     });
     const payload = JSON.stringify(rpc.mock.calls);
     expect(payload).not.toContain("private-token");
-    expect(payload).not.toContain("customer@example.test");
+    expect(payload).not.toContain("archive-06c3645baad7@example.invalid");
   });
 
   it("maps HTTP response status only within the supported 4xx/5xx range", async () => {

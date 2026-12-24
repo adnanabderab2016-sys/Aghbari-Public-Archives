@@ -29,7 +29,7 @@ async function main() {
   const ownerProfileId = "f1111111-1111-4111-8111-111111111111";
   const ownerAuthId = "11111111-1111-4111-8111-111111111111";
   const organizationId = "a0000000-0000-0000-0000-000000000001";
-  const ownerEmail = "ci-customer-one@example.test";
+  const ownerEmail = "archive-52c22cf72803@example.invalid";
   const owner = await db.unsafe(
     "select c.id as customer_id from public.customers c join public.profiles p on p.id=c.profile_id " +
     "where c.organization_id=$1::uuid and p.id=$2::uuid and p.auth_user_id=$3::uuid and p.email=$4 and c.status='approved'",

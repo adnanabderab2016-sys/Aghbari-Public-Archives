@@ -64,7 +64,7 @@ vi.mock("@/lib/supabase", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "contacts-customer@example.test",
+  email: "archive-62a1931c4fac@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -74,7 +74,7 @@ const STAFF: TestUser = {
   ...CUSTOMER,
   id: "22222222-2222-4222-8222-222222222222",
   profileId: "f2222222-2222-4222-8222-222222222222",
-  email: "contacts-staff@example.test",
+  email: "archive-de85f1f767bd@example.invalid",
   roles: ["admin"],
   isStaff: true,
 };
@@ -187,8 +187,8 @@ describe("customer company contacts real route acceptance", () => {
 
     act(() => {
       fireEvent.change(inputForLabel("اسم جهة الاتصال"), { target: { value: "مسؤول المشتريات" } });
-      fireEvent.change(inputForLabel("رقم الهاتف"), { target: { value: "+967 777 123 456" } });
-      fireEvent.change(inputForLabel("البريد الإلكتروني"), { target: { value: "buyer@example.test" } });
+      fireEvent.change(inputForLabel("رقم الهاتف"), { target: { value: "+967704328095" } });
+      fireEvent.change(inputForLabel("البريد الإلكتروني"), { target: { value: "archive-f979a1713bf6@example.invalid" } });
     });
 
     const save = Array.from(host!.querySelectorAll('button[type="submit"]')).find((button) =>
@@ -205,6 +205,6 @@ describe("customer company contacts real route acceptance", () => {
     expect(host?.querySelector('[role="alert"]')?.textContent).toContain("رفض الخادم التجريبي");
     expect(pageText()).not.toContain("تم حفظ جهة الاتصال.");
     expect(inputForLabel("اسم جهة الاتصال").value).toBe("مسؤول المشتريات");
-    expect(inputForLabel("رقم الهاتف").value).toBe("+967 777 123 456");
+    expect(inputForLabel("رقم الهاتف").value).toBe("+967704328095");
   });
 });

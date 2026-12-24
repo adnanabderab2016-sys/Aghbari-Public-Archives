@@ -66,7 +66,7 @@ function LoginEmailField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           autoComplete={isPhone ? "tel" : "email"}
-          placeholder={isPhone ? "+967 7xxxxxxxx أو 7xxxxxxxx" : "name@example.com"}
+          placeholder={isPhone ? "+967 7xxxxxxxx أو 7xxxxxxxx" : "archive-7b17fb0bd173@example.invalid"}
           dir="ltr"
           required
         />

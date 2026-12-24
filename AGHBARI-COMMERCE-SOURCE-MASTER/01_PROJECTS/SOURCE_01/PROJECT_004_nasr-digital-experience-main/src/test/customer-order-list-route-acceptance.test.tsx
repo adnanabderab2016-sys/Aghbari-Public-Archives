@@ -78,7 +78,7 @@ vi.mock("@/lib/supabase", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "order-list@example.test",
+  email: "archive-a6f781a9b9dc@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,

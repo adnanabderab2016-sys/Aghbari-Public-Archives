@@ -83,12 +83,12 @@ async function testConcurrentCustomerMemberRevocation(memberProfile) {
       [customerId, CUSTOMER_PROFILE_ID],
     );
     assert.equal(locked.length, 1, "owner must hold the company-row lock before the member price request begins");
-    await assumeUserOn(owner, CUSTOMER_AUTH_ID, "ci-customer-one@example.test", ownerSessionId);
+    await assumeUserOn(owner, CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid", ownerSessionId);
 
     await member.unsafe("begin");
     memberTransactionOpen = true;
     const memberSessionId = randomUUID();
-    await assumeUserOn(member, memberProfile.auth_user_id, "ci-accountant@example.test", memberSessionId);
+    await assumeUserOn(member, memberProfile.auth_user_id, "archive-9320fa42e108@example.invalid", memberSessionId);
     const pidRows = await member.unsafe("select pg_catalog.pg_backend_pid() as pid");
     const memberPid = Number(pidRows[0]?.pid);
     assert.ok(Number.isSafeInteger(memberPid) && memberPid > 0, "member connection must have a PostgreSQL backend PID");
@@ -260,7 +260,7 @@ async function main() {
     const unknownInvoiceId = randomUUID();
 
     // Every write is rolled back at the end; the suite runs only against CI's isolated PostgreSQL database.
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     await setVisibility({ cards: false, cart: false, orders: false, invoice: false, tier: false });
 
     // The separate sessions commit an actual owner revocation while a price RPC is
@@ -268,7 +268,7 @@ async function main() {
     await testConcurrentCustomerMemberRevocation(accountant[0]);
 
     await db.unsafe("reset role");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
     const foreignInvoiceError = await assertDatabaseRejects(
       "select public.get_customer_invoice_pdf($1::uuid) as result",
       [foreignInvoiceId],
@@ -287,7 +287,7 @@ async function main() {
     // All identifier edits occur inside this script's transaction and are rolled back below.
     // Restore the admin JWT claims before fixture writes; RESET ROLE alone does not clear auth.uid().
     await db.unsafe("reset role");
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     await db.unsafe("reset role");
     const searchSuffix = randomUUID().replaceAll("-", "").slice(-12);
     const searchValues = {
@@ -305,7 +305,7 @@ async function main() {
        searchValues.barcode, searchValues.arabicName, searchValues.description],
     );
     assert.equal(updatedSearchProduct.length, 1, "search acceptance must update the canonical active fixture product");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
 
     for (const [field, query] of [
       ["item_code", searchValues.itemCode],
@@ -340,7 +340,7 @@ async function main() {
     // Verify the persisted featured-first and explicit sort-order contract using the live
     // tenant-scoped catalog RPC, not a client-only array sort.
     await db.unsafe("reset role");
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     await db.unsafe("reset role");
     const featuredUpdates = await db.unsafe(
       "update public.products set is_featured=true,sort_order=0 where id=$1::uuid and organization_id=$2::uuid and status='active' returning id::text",
@@ -352,7 +352,7 @@ async function main() {
     );
     assert.equal(featuredUpdates.length, 1, "featured ordering fixture product must remain active");
     assert.equal(nextFeaturedUpdates.length, 1, "secondary featured ordering fixture product must remain active");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
     const orderedCatalogResult = await db.unsafe(
       "select public.get_storefront_catalog_page(null::text,null::uuid,1,100,false) as result",
     );
@@ -410,7 +410,7 @@ async function main() {
 
     // A finance-only accountant cannot mutate tenant visibility settings, even via direct table writes.
     await db.unsafe("reset role");
-    await assumeUser(accountant[0].auth_user_id, "ci-accountant@example.test");
+    await assumeUser(accountant[0].auth_user_id, "archive-9320fa42e108@example.invalid");
     let writeRows = [];
     try {
       writeRows = await db.unsafe(
@@ -423,7 +423,7 @@ async function main() {
     assert.equal(writeRows.length, 0, "accountant must not change price-visibility settings");
 
     await db.unsafe("reset role");
-    await assumeUser(ADMIN_AUTH_ID, "ci-audit-admin@example.test");
+    await assumeUser(ADMIN_AUTH_ID, "archive-84852a6f945c@example.invalid");
     const settingReadback = await db.unsafe(
       "select value from public.admin_settings where organization_id=$1 and key='show_price_on_cards'",
       [ORG_ID],
@@ -433,7 +433,7 @@ async function main() {
     // Enabling the surfaces must change RPC payloads without client-side prices or stale settings.
     await setVisibility({ cards: true, cart: true, orders: true, invoice: true, tier: true });
     await db.unsafe("reset role");
-    await assumeUser(CUSTOMER_AUTH_ID, "ci-customer-one@example.test");
+    await assumeUser(CUSTOMER_AUTH_ID, "archive-52c22cf72803@example.invalid");
     const visibleCardPrice = await db.unsafe(
       "select product_id,unit_price from public.get_storefront_product_prices($1::uuid[],1)",
       [[CATALOG_PRODUCT_ID]],
@@ -479,7 +479,7 @@ async function main() {
       "insert into public.user_roles(profile_id,role) values($1,'manager') on conflict(profile_id,role) do nothing",
       [accountant[0].id],
     );
-    await assumeUser(accountant[0].auth_user_id, "ci-accountant@example.test");
+    await assumeUser(accountant[0].auth_user_id, "archive-9320fa42e108@example.invalid");
     await assertDatabaseRejects(
       "select unit_price from public.get_storefront_product_prices($1::uuid[],1)",
       [[ACCOUNTANT_PRODUCT_ID]],
@@ -495,7 +495,7 @@ async function main() {
       [CUSTOMER_PROFILE_ID, CUSTOMER_AUTH_ID],
     );
     assert.equal(originalCustomerProfile.length, 1, "original customer profile must exist before membership transfer");
-    const originalCustomerEmail = originalCustomerProfile[0].email ?? "ci-customer-one@example.test";
+    const originalCustomerEmail = originalCustomerProfile[0].email ?? "archive-52c22cf72803@example.invalid";
 
     // Move the existing auth identity temporarily to a company-member profile inside this
     // enclosing transaction; all changes roll back in finally.

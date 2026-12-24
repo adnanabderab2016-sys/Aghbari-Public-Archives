@@ -190,7 +190,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -222,7 +222,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves customer-tier prices on the reorder route without selecting base_price", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/reorder");
@@ -238,7 +238,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves the barcode result price through the server helper", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/barcode");
@@ -267,7 +267,7 @@ describe("customer quote workspace tenant boundary", () => {
 
   it("resolves assistant catalog search prices through the server helper", async () => {
     mocks.user = {
-      id: USER_ID, profileId: PROFILE_ID, email: "ci-customer@example.test", name: "CI Customer",
+      id: USER_ID, profileId: PROFILE_ID, email: "archive-6246d338cbcc@example.invalid", name: "CI Customer",
       roles: ["customer"], isStaff: false,
     };
     await mountQuoteWorkspace("/assistant");
@@ -299,7 +299,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -317,7 +317,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-staff@example.test",
+      email: "archive-0464bd82622d@example.invalid",
       name: "CI Staff",
       roles: ["staff"],
       isStaff: true,
@@ -362,7 +362,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-staff@example.test",
+      email: "archive-0464bd82622d@example.invalid",
       name: "CI Staff",
       roles: ["staff"],
       isStaff: true,
@@ -414,7 +414,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -494,7 +494,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,
@@ -522,7 +522,7 @@ describe("customer quote workspace tenant boundary", () => {
     mocks.user = {
       id: USER_ID,
       profileId: PROFILE_ID,
-      email: "ci-customer@example.test",
+      email: "archive-6246d338cbcc@example.invalid",
       name: "CI Customer",
       roles: ["customer"],
       isStaff: false,

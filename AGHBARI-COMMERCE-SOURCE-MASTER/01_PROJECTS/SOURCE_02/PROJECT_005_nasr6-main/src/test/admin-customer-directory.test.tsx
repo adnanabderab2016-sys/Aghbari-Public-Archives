@@ -74,7 +74,7 @@ describe('admin customer directory paging', () => {
     });
     expect(host?.textContent).toContain('متجر 1');
     expect(host?.textContent).toContain('متجر 25');
-    expect(host?.textContent).toContain('buyer1@example.test');
+    expect(host?.textContent).toContain('archive-9ac24acef271@example.invalid');
     expect(host?.textContent).not.toContain('متجر 26');
     expect(host?.querySelector('[aria-label="إجمالي نتائج دليل العملاء"]')?.textContent).toContain('٣٠');
     expect(host?.querySelector<HTMLInputElement>('input[aria-label="البحث في دليل العملاء"]')?.maxLength).toBe(254);

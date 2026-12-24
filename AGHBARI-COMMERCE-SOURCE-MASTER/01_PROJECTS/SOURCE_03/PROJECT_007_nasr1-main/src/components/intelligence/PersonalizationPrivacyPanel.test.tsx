@@ -111,7 +111,7 @@ describe("PersonalizationPrivacyPanel", () => {
       profileId: "profile-a",
       channel: "EMAIL" as const,
       destinationId: "account-email-id",
-      destinationLabel: "nasr@example.test",
+      destinationLabel: "archive-49da2fbcf9ed@example.invalid",
       purpose: "order_updates",
       dataClasses: ["GENERAL"],
       grantedAt: "2026-11-06T19:30:00.000Z",

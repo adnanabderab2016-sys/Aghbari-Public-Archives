@@ -13,7 +13,7 @@ const order: CustomerOrderPrintOrderSource = {
   customer_adjustment_note: 'تم تعديل كمية صنف وفق المتاح.',
   customer_payment_requested_at: '2026-10-31T09:10:00.000Z', payment_request_status: 'requested',
   delivery_address_snapshot: {
-    label: 'عنوان الشركة', recipient_name: 'مسؤول الاستلام', phone: '777000111',
+    label: 'عنوان الشركة', recipient_name: 'مسؤول الاستلام', phone: '709094078',
     address_line1: 'شارع التجارة', address_line2: 'المبنى 3', city: 'صنعاء',
     region: 'الأمانة', postal_code: null, country: 'اليمن', delivery_instructions: 'الاتصال قبل الوصول',
   },
@@ -44,7 +44,7 @@ describe('customer order print projection', () => {
       customer: { code: 'C-00017', name: 'شركة العميل' },
     });
     expect(document.items[0]).toMatchObject({ itemCode: '000041', requestedQuantity: 5, approvedQuantity: 3, adjusted: true });
-    expect(document.deliveryAddress?.phone).toBe('777000111');
+    expect(document.deliveryAddress?.phone).toBe('709094078');
   });
   it('never projects internal identifiers, actor data, admin notes, private history or monetary fields', () => {
     const makeSentinel = () => randomUUID();

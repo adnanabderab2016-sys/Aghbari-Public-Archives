@@ -62,7 +62,7 @@ async function main() {
     [foreignOrg],
   );
   await admin.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Async Export Foreign','ci-async-export-foreign@example.test',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Async Export Foreign','archive-731444647a86@example.invalid',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
     [foreignProfile, foreignAuth, foreignOrg],
   );
   await admin.unsafe(
@@ -70,7 +70,7 @@ async function main() {
     [foreignProfile],
   );
   await admin.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Async Export Customer','ci-async-export-customer@example.test',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Async Export Customer','archive-86ee5e4fda54@example.invalid',true) on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
     [customerProfile, customerAuth, org],
   );
   await admin.unsafe(
@@ -78,9 +78,9 @@ async function main() {
     [customerProfile],
   );
 
-  await identity(first, actorAuth, "ci-async-export-admin@aghbari.ye");
-  await identity(foreign, foreignAuth, "ci-async-export-foreign@example.test");
-  await identity(customer, customerAuth, "ci-async-export-customer@example.test");
+  await identity(first, actorAuth, "archive-d6dde359c610@example.invalid");
+  await identity(foreign, foreignAuth, "archive-731444647a86@example.invalid");
+  await identity(customer, customerAuth, "archive-86ee5e4fda54@example.invalid");
 
   const created = await createJob(first, prefix + "PRIMARY");
   assert.ok(created?.job_id, "request RPC must return a job ID");

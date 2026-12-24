@@ -4,10 +4,10 @@ import { validateCustomerInput } from "@/lib/customer-input";
 describe("customer creation input and allowed-field contract", () => {
   it("normalizes a valid customer and preserves only the target's supported tier", () => {
     expect(validateCustomerInput({
-      business_name: "  متجر النور  ", contact_name: " أحمد ", phone: "  777123456  ", tier: "wholesale",
+      business_name: "  متجر النور  ", contact_name: " أحمد ", phone: "  704229518  ", tier: "wholesale",
       organization_id: "attacker-org", current_balance: 9000, credit_limit: 999999, status: "approved",
     })).toEqual({
-      business_name: "متجر النور", contact_name: "أحمد", phone: "777123456", tier: "wholesale",
+      business_name: "متجر النور", contact_name: "أحمد", phone: "704229518", tier: "wholesale",
     });
   });
   it("rejects blank, short and oversized business names", () => {

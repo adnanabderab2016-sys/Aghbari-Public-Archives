@@ -19,7 +19,7 @@ function asJson(value) {
 
 async function setManagerIdentity(sessionId) {
   const hasSessionTable = (await db.unsafe("select pg_catalog.to_regclass('auth.sessions') is not null as present"))[0].present;
-  const claims = { sub: managerAuthId, email: "ci-return-manager@example.test", role: "authenticated" };
+  const claims = { sub: managerAuthId, email: "archive-a045c248afaf@example.invalid", role: "authenticated" };
   if (hasSessionTable) {
     await db.unsafe(
       "insert into auth.sessions(id,user_id,created_at,updated_at,refreshed_at,not_after,user_agent,ip) " +
@@ -59,13 +59,13 @@ async function receivablesItem(invoiceId) {
 async function main() {
   await db.unsafe("reset role");
   await db.unsafe(
-    "insert into auth.users(id,email,email_confirmed_at) values($1::uuid,'ci-return-manager@example.test',pg_catalog.now()) " +
+    "insert into auth.users(id,email,email_confirmed_at) values($1::uuid,'archive-a045c248afaf@example.invalid',pg_catalog.now()) " +
     "on conflict(id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at",
     [managerAuthId],
   );
   await db.unsafe(
     "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) " +
-    "values($1::uuid,$2::uuid,$3::uuid,'CI Return Manager','ci-return-manager@example.test',true) " +
+    "values($1::uuid,$2::uuid,$3::uuid,'CI Return Manager','archive-a045c248afaf@example.invalid',true) " +
     "on conflict(id) do update set auth_user_id=excluded.auth_user_id,organization_id=excluded.organization_id,is_active=true",
     [managerProfileId, managerAuthId, organizationId],
   );

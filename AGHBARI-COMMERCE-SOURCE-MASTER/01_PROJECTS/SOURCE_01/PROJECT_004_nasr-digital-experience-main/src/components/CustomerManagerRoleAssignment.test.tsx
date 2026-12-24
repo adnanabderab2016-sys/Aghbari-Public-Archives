@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase", () => ({
 const staff = {
   profile_id: "profile-staff-01",
   full_name: "موظف اختبار",
-  email: "staff@example.test",
+  email: "archive-ea7155153491@example.invalid",
   is_active: true,
   roles: ["staff"],
 };

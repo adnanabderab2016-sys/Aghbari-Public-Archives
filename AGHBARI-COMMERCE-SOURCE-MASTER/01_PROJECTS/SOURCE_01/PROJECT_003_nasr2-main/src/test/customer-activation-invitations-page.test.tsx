@@ -25,7 +25,7 @@ const TOKEN = randomBytes(32).toString("hex");
 
 describe("customer activation invitation page", () => {
   beforeEach(() => {
-    mocks.auth = { ready: true, user: { email: "client@example.test", isStaff: false } };
+    mocks.auth = { ready: true, user: { email: "archive-df74506f19f5@example.invalid", isStaff: false } };
     mocks.accept.mockReset();
     window.history.replaceState(null, "", `/customer/activate/${TOKEN}`);
   });
@@ -51,7 +51,7 @@ describe("customer activation invitation page", () => {
   });
 
   it("blocks staff accounts before calling the acceptance RPC", () => {
-    mocks.auth = { ready: true, user: { email: "staff@example.test", isStaff: true } };
+    mocks.auth = { ready: true, user: { email: "archive-ea7155153491@example.invalid", isStaff: true } };
     render(<CustomerActivationInvitationPage token={TOKEN} />);
     expect(screen.getByRole("alert")).toHaveTextContent("الدعوة مخصصة لحساب عميل");
     expect(mocks.accept).not.toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe("customer activation invitation page", () => {
       .mockResolvedValueOnce({
         customer_id: "11111111-1111-4111-8111-111111111111",
         business_name: "متجر العميل",
-        email: "client@example.test",
+        email: "archive-df74506f19f5@example.invalid",
         status: "active",
       });
     render(<CustomerActivationInvitationPage token={TOKEN} />);
@@ -87,7 +87,7 @@ describe("customer activation invitation page", () => {
   it("shows the server-confirmed result and removes the bearer token from the address bar", async () => {
     mocks.accept.mockResolvedValueOnce({
       customer_id: "11111111-1111-4111-8111-111111111111",
-      business_name: "متجر العميل", email: "client@example.test", status: "active",
+      business_name: "متجر العميل", email: "archive-df74506f19f5@example.invalid", status: "active",
     });
     render(<CustomerActivationInvitationPage token={TOKEN} />);
 
@@ -128,7 +128,7 @@ describe("customer activation invitation page", () => {
     expect(window.location.hash).toBe("");
 
     await act(async () => {
-      resolveAcceptance({ business_name: "متجر العميل", email: "client@example.test" });
+      resolveAcceptance({ business_name: "متجر العميل", email: "archive-df74506f19f5@example.invalid" });
     });
     expect(await screen.findByText("تم تفعيل حساب العميل")).toBeInTheDocument();
     expect(mocks.accept).toHaveBeenCalledTimes(1);

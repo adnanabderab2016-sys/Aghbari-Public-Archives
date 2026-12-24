@@ -215,7 +215,7 @@ test("auto-detects supplier CSV and maps supplier identity and contact fields be
     name: "suppliers-auto-detect.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "supplier_code,supplier_name,contact_name,phone,email,address,supplier_status\nSUP-001,مورد تجريبي,مسؤول المبيعات,770000001,supplier@example.test,صنعاء,active",
+      "supplier_code,supplier_name,contact_name,phone,email,address,supplier_status\nSUP-001,مورد تجريبي,مسؤول المبيعات,703882069,archive-2de7f9ac751f@example.invalid,صنعاء,active",
       "utf8",
     ),
   });

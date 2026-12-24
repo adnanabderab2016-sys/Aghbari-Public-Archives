@@ -46,7 +46,7 @@ afterEach(() => cleanup());
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.useAuth.mockReturnValue({
-    user: { id: "manager-user", profileId: "manager-profile", email: "manager@example.test", name: "Manager", roles: ["manager"], isStaff: true },
+    user: { id: "manager-user", profileId: "manager-profile", email: "archive-efc4c38ccdde@example.invalid", name: "Manager", roles: ["manager"], isStaff: true },
     sessionRevision: 1,
     loading: false,
     ready: true,
@@ -79,7 +79,7 @@ describe("AiUsageAuditPanel", () => {
 
   it("denies accountant roles before requesting the audit RPC", () => {
     mocks.useAuth.mockReturnValue({
-      user: { id: "accountant-user", profileId: "accountant-profile", email: "accountant@example.test", name: "Accountant", roles: ["accountant"], isStaff: true },
+      user: { id: "accountant-user", profileId: "accountant-profile", email: "archive-3b34672b1072@example.invalid", name: "Accountant", roles: ["accountant"], isStaff: true },
       sessionRevision: 1,
       loading: false,
       ready: true,

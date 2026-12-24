@@ -15,7 +15,7 @@ async function main() {
       "p.organization_id::text as organization_id, j.id::text as job_id " +
       "from public.profiles p join public.user_roles r on r.profile_id=p.id and r.role in ('admin','manager','staff') " +
       "join public.import_jobs j on j.organization_id=p.organization_id " +
-      "where lower(p.email)='admin@aghbari.ye' and p.is_active=true " +
+      "where lower(p.email)='archive-4a29d8d87a0f@example.invalid' and p.is_active=true " +
       "and j.file_name='CI DQS impossible-date semantics.csv' " +
       "order by j.id limit 1",
   );

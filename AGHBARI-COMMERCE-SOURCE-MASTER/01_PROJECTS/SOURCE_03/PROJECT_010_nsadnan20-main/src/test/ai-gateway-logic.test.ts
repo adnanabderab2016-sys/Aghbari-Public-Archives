@@ -25,7 +25,7 @@ describe("AI gateway privacy, provider parsing and quota math", () => {
   });
 
   it("rejects ASCII, Arabic-Indic and Eastern Arabic-Indic phone-like identifiers before provider egress", () => {
-    expect(sanitizeAiQuestion("أرسل التقرير إلى owner@example.com")).toEqual({
+    expect(sanitizeAiQuestion("أرسل التقرير إلى archive-c8cd3c642730@example.invalid")).toEqual({
       ok: false, reason: "personal_email_rejected",
     });
     expect(sanitizeAiQuestion("رقم العميل 777 123 4567")).toEqual({
@@ -72,7 +72,7 @@ describe("AI gateway privacy, provider parsing and quota math", () => {
   });
   it("blocks HTTP, userinfo, localhost and private IP provider endpoints", () => {
     for (const url of [
-      "http://api.example.com/v1", "https://user:secret@api.openai.com/v1",
+      "http://api.example.com/v1", "https://user:archive-4aba9744c80a@example.invalid/v1",
       "https://localhost:8443/v1", "https://192.168.1.10/v1",
       "https://service.internal/v1", "https://api.example.com/v1?key=secret",
       "https://api.example.com/v1", "https://api.openai.com:8443/v1",

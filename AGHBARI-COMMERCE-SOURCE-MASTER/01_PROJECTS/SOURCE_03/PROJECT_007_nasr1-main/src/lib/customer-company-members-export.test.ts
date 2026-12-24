@@ -15,7 +15,7 @@ const member: CompanyMember = {
 
 const invitation: CompanyInvitation = {
   invitation_id: "22222222-2222-4222-8222-222222222222",
-  invited_email: "finance@example.test",
+  invited_email: "archive-96b2bbb1d5ae@example.invalid",
   member_role: "finance",
   status: "pending",
   expires_at: "2026-12-15T10:00:00.000Z",

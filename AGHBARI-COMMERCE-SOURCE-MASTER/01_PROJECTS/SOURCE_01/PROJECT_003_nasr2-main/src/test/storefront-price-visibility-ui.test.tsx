@@ -426,7 +426,7 @@ describe("customer price visibility UI acceptance", () => {
     expect(phone).not.toBeNull();
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      setter?.call(phone, "777123456");
+      setter?.call(phone, "704229518");
       phone!.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await flushEffects();

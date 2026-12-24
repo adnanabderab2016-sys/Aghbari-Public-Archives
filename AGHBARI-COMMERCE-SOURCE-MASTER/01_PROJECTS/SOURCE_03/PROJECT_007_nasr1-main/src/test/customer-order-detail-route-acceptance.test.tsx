@@ -52,7 +52,7 @@ vi.mock("@/lib/supabase", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "order-detail@example.test",
+  email: "archive-44e740864309@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -81,7 +81,7 @@ function makeQuery(table: string) {
 const CUSTOMER_PRINT_ADDRESS = {
   label: "عنوان العميل",
   recipient_name: "مستلم الطلب",
-  phone: "777000111",
+  phone: "709094078",
   address_line1: "شارع التجارة",
   address_line2: null,
   city: "صنعاء",

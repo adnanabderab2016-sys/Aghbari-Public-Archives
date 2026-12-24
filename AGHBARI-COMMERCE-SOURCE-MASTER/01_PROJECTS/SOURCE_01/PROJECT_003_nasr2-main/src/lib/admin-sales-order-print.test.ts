@@ -23,7 +23,7 @@ describe('admin sales order print allowlist', () => {
       delivery_address_snapshot: {
         id: 'PRIVATE-ADDRESS-ID',
         recipient_name: 'مستلم',
-        phone: '777000111',
+        phone: '709094078',
         address_line1: 'شارع التجارة',
         address_line2: null,
         city: 'صنعاء',

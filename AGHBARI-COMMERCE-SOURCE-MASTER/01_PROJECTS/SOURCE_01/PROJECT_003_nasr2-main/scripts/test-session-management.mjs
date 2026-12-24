@@ -28,10 +28,10 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
   );
   await db.unsafe(
     "insert into auth.users(id,email,email_confirmed_at) values($1,$2,now()),($3,$4,now()),($5,$6,now()),($7,$8,now()) on conflict(id) do update set email=excluded.email,email_confirmed_at=excluded.email_confirmed_at",
-    [adminAuth,"session-admin@example.test",staffAuth,"session-staff@example.test",targetAuth,"session-target@example.test",foreignAdminAuth,"session-foreign-admin@example.test"],
+    [adminAuth,"archive-43a5e5877464@example.invalid",staffAuth,"archive-a40cd85cf9b8@example.invalid",targetAuth,"archive-60ee6c2fef20@example.invalid",foreignAdminAuth,"archive-219503dc0f19@example.invalid"],
   );
   await db.unsafe(
-    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Session Admin','session-admin@example.test',true),($4,$5,$3,'CI Session Staff','session-staff@example.test',true),($6,$7,$3,'CI Session Target','session-target@example.test',true),($8,$9,$10,'CI Foreign Admin','session-foreign-admin@example.test',true) on conflict(id) do nothing",
+    "insert into public.profiles(id,auth_user_id,organization_id,full_name,email,is_active) values($1,$2,$3,'CI Session Admin','archive-43a5e5877464@example.invalid',true),($4,$5,$3,'CI Session Staff','archive-a40cd85cf9b8@example.invalid',true),($6,$7,$3,'CI Session Target','archive-60ee6c2fef20@example.invalid',true),($8,$9,$10,'CI Foreign Admin','archive-219503dc0f19@example.invalid',true) on conflict(id) do nothing",
     [adminProfile,adminAuth,org,staffProfile,staffAuth,targetProfile,targetAuth,foreignAdminProfile,foreignAdminAuth,foreignOrg],
   );
   await db.unsafe(
@@ -44,7 +44,7 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
   );
 
   await db.unsafe("reset role");
-  await setIdentity(adminAuth, "session-admin@example.test", adminSession, true);
+  await setIdentity(adminAuth, "archive-43a5e5877464@example.invalid", adminSession, true);
   await db.unsafe("set role authenticated");
   assert.equal((await db.unsafe("select public.current_profile_id() as id"))[0].id, adminProfile,
     "a valid server-backed Auth session is accepted by the canonical profile helper");
@@ -69,7 +69,7 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
   );
   assert.ok(listAudit.length >= 1, "viewing the session inventory is audited without token material");
 
-  await setIdentity(staffAuth, "session-staff@example.test", staffSession, true);
+  await setIdentity(staffAuth, "archive-a40cd85cf9b8@example.invalid", staffSession, true);
   await db.unsafe("set role authenticated");
   await expectFailure("ordinary staff cannot list organization sessions",
     () => db.unsafe("select public.list_organization_sessions(100)"),
@@ -79,14 +79,14 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
     /administrator|required|42501/i);
 
   await db.unsafe("reset role");
-  await setIdentity(foreignAdminAuth, "session-foreign-admin@example.test", foreignSession, true);
+  await setIdentity(foreignAdminAuth, "archive-219503dc0f19@example.invalid", foreignSession, true);
   await db.unsafe("set role authenticated");
   await expectFailure("a different tenant cannot revoke this organization's session",
     () => db.unsafe("select public.revoke_organization_session($1::uuid)", [targetSession]),
     /not found in the active organization|42501/i);
 
   await db.unsafe("reset role");
-  await setIdentity(adminAuth, "session-admin@example.test", adminSession, true);
+  await setIdentity(adminAuth, "archive-43a5e5877464@example.invalid", adminSession, true);
   await db.unsafe("set role authenticated");
   await expectFailure("the caller cannot revoke its own current session through the device endpoint",
     () => db.unsafe("select public.revoke_organization_session($1::uuid)", [adminSession]),
@@ -123,7 +123,7 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
   assert.equal(revokeAudit.length, 1, "single session revocation is audited once");
 
   // Reuse the revoked JWT session_id without recreating its deleted auth.sessions row.
-  await setIdentity(targetAuth, "session-target@example.test", targetSession, false);
+  await setIdentity(targetAuth, "archive-60ee6c2fef20@example.invalid", targetSession, false);
   await db.unsafe("set role authenticated");
   assert.equal((await db.unsafe("select public.current_profile_id() as id"))[0].id, null,
     "the revoked, not-yet-expired JWT loses its canonical application identity immediately");
@@ -153,7 +153,7 @@ export async function runSessionManagementAcceptance({ db, setIdentity, expectFa
     "insert into auth.sessions(id,user_id,created_at,updated_at,refreshed_at,not_after,user_agent,ip) values($1,$2,now(),now(),now(),null,'Current bulk-revoke session','192.0.2.20'::inet),($3,$2,now(),now(),now(),null,'Other bulk-revoke session A','192.0.2.21'::inet),($4,$2,now(),now(),now(),now()-interval '1 day','Expired bulk-revoke session B','192.0.2.22'::inet) on conflict(id) do nothing",
     [bulkCurrentSession,targetAuth,bulkOtherSessionA,bulkOtherSessionB],
   );
-  await setIdentity(targetAuth, "session-target@example.test", bulkCurrentSession, true);
+  await setIdentity(targetAuth, "archive-60ee6c2fef20@example.invalid", bulkCurrentSession, true);
   await db.unsafe("set role authenticated");
   const bulkResult = (await db.unsafe("select public.revoke_other_auth_sessions() as result"))[0].result;
   assert.equal(bulkResult.current_session_id, bulkCurrentSession,

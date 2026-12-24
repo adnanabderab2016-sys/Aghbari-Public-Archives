@@ -21,14 +21,14 @@ const CUSTOMER = {
   business_name: "متجر العميل",
   customer_code: "CUST-1234",
   status: "approved",
-  email: "client@example.test",
+  email: "archive-df74506f19f5@example.invalid",
   profile_id: null,
 };
 const PENDING_CUSTOMER = { ...CUSTOMER, status: "pending" };
 const INVITATION_ID = "22222222-2222-4222-8222-222222222222";
 const invitation = {
   invitation_id: INVITATION_ID,
-  invited_email: "client@example.test",
+  invited_email: "archive-df74506f19f5@example.invalid",
   status: "pending" as const,
   expires_at: "2099-10-20T12:00:00.000Z",
   created_at: "2099-10-19T12:00:00.000Z",
@@ -183,7 +183,7 @@ describe("customer activation invitation dialog", () => {
       ...CUSTOMER,
       id: "33333333-3333-4333-8333-333333333333",
       business_name: "متجر عميل آخر",
-      email: "other@example.test",
+      email: "archive-b0431fe80744@example.invalid",
     };
     mocks.fetchWorkspace
       .mockReset()
@@ -191,12 +191,12 @@ describe("customer activation invitation dialog", () => {
       .mockRejectedValueOnce(new Error("تعذر تحميل سجل الدعوات للعميل الآخر"));
 
     const { rerender } = render(<CustomerActivationInvitationDialog customer={CUSTOMER} onClose={vi.fn()} />);
-    expect(await screen.findByText("client@example.test")).toBeInTheDocument();
+    expect(await screen.findByText("archive-df74506f19f5@example.invalid")).toBeInTheDocument();
 
     rerender(<CustomerActivationInvitationDialog customer={otherCustomer} onClose={vi.fn()} />);
 
     expect(await screen.findByText("تعذر تحميل سجل الدعوات للعميل الآخر")).toBeInTheDocument();
-    expect(screen.queryByText("client@example.test")).not.toBeInTheDocument();
+    expect(screen.queryByText("archive-df74506f19f5@example.invalid")).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/رابط التفعيل/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "إلغاء الدعوة" })).not.toBeInTheDocument();
     expect(mocks.createInvite).not.toHaveBeenCalled();

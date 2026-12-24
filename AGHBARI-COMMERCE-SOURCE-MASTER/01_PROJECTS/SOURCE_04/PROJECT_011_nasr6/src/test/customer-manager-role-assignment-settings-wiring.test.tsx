@@ -29,9 +29,9 @@ vi.mock('@/lib/supabase', () => ({
 import { SettingsPage } from '@/components/AdminPages';
 
 const profiles = [
-  { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'admin@example.test', is_active: true, roles: ['admin'] },
-  { profile_id: 'staff-profile', full_name: 'موظف المبيعات', email: 'sales@example.test', is_active: true, roles: ['staff'] },
-  { profile_id: 'customer-profile', full_name: 'حساب عميل', email: 'customer@example.test', is_active: true, roles: ['customer'] },
+  { profile_id: 'admin-profile', full_name: 'مدير النظام', email: 'archive-a5f52d14c3fc@example.invalid', is_active: true, roles: ['admin'] },
+  { profile_id: 'staff-profile', full_name: 'موظف المبيعات', email: 'archive-f0f2d2d6d11b@example.invalid', is_active: true, roles: ['staff'] },
+  { profile_id: 'customer-profile', full_name: 'حساب عميل', email: 'archive-06c3645baad7@example.invalid', is_active: true, roles: ['customer'] },
 ];
 
 describe('customer-manager role assignment is reachable from admin settings', () => {

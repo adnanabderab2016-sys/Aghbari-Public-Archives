@@ -26,41 +26,41 @@ describe("customer activation invitation RPC adapter", () => {
     mocks.rpc.mockResolvedValueOnce({
       data: {
         invitation_id: INVITATION_ID, customer_id: CUSTOMER_ID,
-        invited_email: "client@example.test", token: TOKEN, expires_at: EXPIRES,
+        invited_email: "archive-df74506f19f5@example.invalid", token: TOKEN, expires_at: EXPIRES,
       },
       error: null,
     });
 
-    const result = await createCustomerActivationInvitation(CUSTOMER_ID, " Client@Example.Test ", 72);
+    const result = await createCustomerActivationInvitation(CUSTOMER_ID, " archive-df74506f19f5@example.invalid ", 72);
 
     expect(mocks.rpc).toHaveBeenCalledWith("create_customer_activation_invitation", {
-      p_customer_id: CUSTOMER_ID, p_email: "client@example.test", p_expires_hours: 72,
+      p_customer_id: CUSTOMER_ID, p_email: "archive-df74506f19f5@example.invalid", p_expires_hours: 72,
     });
     expect(result.url).toBe(`http://localhost:3000/customer/activate/${TOKEN}`);
     expect(result.token).toBe(TOKEN);
   });
 
   it("rejects malformed ids, emails, durations and mismatched server responses", async () => {
-    await expect(createCustomerActivationInvitation("not-a-uuid", "client@example.test")).rejects.toThrow(/معرّف العميل/);
+    await expect(createCustomerActivationInvitation("not-a-uuid", "archive-df74506f19f5@example.invalid")).rejects.toThrow(/معرّف العميل/);
     await expect(createCustomerActivationInvitation(CUSTOMER_ID, "not-an-email")).rejects.toThrow(/بريدًا إلكترونيًا/);
-    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "client@example.test", 169)).rejects.toThrow(/مدة الدعوة/);
+    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "archive-df74506f19f5@example.invalid", 169)).rejects.toThrow(/مدة الدعوة/);
     expect(mocks.rpc).not.toHaveBeenCalled();
 
     mocks.rpc.mockResolvedValueOnce({
       data: {
         invitation_id: INVITATION_ID, customer_id: "33333333-3333-4333-8333-333333333333",
-        invited_email: "client@example.test", token: TOKEN, expires_at: EXPIRES,
+        invited_email: "archive-df74506f19f5@example.invalid", token: TOKEN, expires_at: EXPIRES,
       },
       error: null,
     });
-    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "client@example.test")).rejects.toThrow(/مطابقة للطلب/);
+    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "archive-df74506f19f5@example.invalid")).rejects.toThrow(/مطابقة للطلب/);
   });
 
   it("rejects a server success payload whose invitation expiry is expired or longer than requested", async () => {
     const validIdentity = {
       invitation_id: INVITATION_ID,
       customer_id: CUSTOMER_ID,
-      invited_email: "client@example.test",
+      invited_email: "archive-df74506f19f5@example.invalid",
       token: TOKEN,
     };
 
@@ -68,14 +68,14 @@ describe("customer activation invitation RPC adapter", () => {
       data: { ...validIdentity, expires_at: new Date(Date.now() - 1_000).toISOString() },
       error: null,
     });
-    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "client@example.test", 72))
+    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "archive-df74506f19f5@example.invalid", 72))
       .rejects.toThrow(/خارج المدة المطلوبة/);
 
     mocks.rpc.mockResolvedValueOnce({
       data: { ...validIdentity, expires_at: new Date(Date.now() + 169 * 60 * 60 * 1000).toISOString() },
       error: null,
     });
-    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "client@example.test", 72))
+    await expect(createCustomerActivationInvitation(CUSTOMER_ID, "archive-df74506f19f5@example.invalid", 72))
       .rejects.toThrow(/خارج المدة المطلوبة/);
   });
 
@@ -90,7 +90,7 @@ describe("customer activation invitation RPC adapter", () => {
       data: {
         invitation_id: INVITATION_ID,
         customer_id: CUSTOMER_ID,
-        invited_email: "client@example.test",
+        invited_email: "archive-df74506f19f5@example.invalid",
         token: TOKEN,
         expires_at: expiresAt,
       },
@@ -98,7 +98,7 @@ describe("customer activation invitation RPC adapter", () => {
     });
 
     try {
-      await expect(createCustomerActivationInvitation(CUSTOMER_ID, "client@example.test", 1))
+      await expect(createCustomerActivationInvitation(CUSTOMER_ID, "archive-df74506f19f5@example.invalid", 1))
         .rejects.toThrow(/خارج المدة المطلوبة/);
     } finally {
       nowSpy.mockRestore();
@@ -108,10 +108,10 @@ describe("customer activation invitation RPC adapter", () => {
   it("validates and bounds the server-provided activation workspace", async () => {
     mocks.rpc.mockResolvedValueOnce({
       data: {
-        customer_id: CUSTOMER_ID, customer_email: "client@example.test",
+        customer_id: CUSTOMER_ID, customer_email: "archive-df74506f19f5@example.invalid",
         customer_status: "approved", is_linked: false,
         invitations: [{
-          invitation_id: INVITATION_ID, invited_email: "client@example.test",
+          invitation_id: INVITATION_ID, invited_email: "archive-df74506f19f5@example.invalid",
           status: "pending", expires_at: EXPIRES, created_at: EXPIRES,
         }],
       },
@@ -150,23 +150,23 @@ describe("customer activation invitation RPC adapter", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
 
     mocks.rpc.mockResolvedValueOnce({
-      data: { customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "client@example.test", status: "active" },
+      data: { customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "archive-df74506f19f5@example.invalid", status: "active" },
       error: null,
     });
     await expect(acceptCustomerActivationInvitation(TOKEN)).resolves.toEqual({
-      customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "client@example.test", status: "active",
+      customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "archive-df74506f19f5@example.invalid", status: "active",
     });
     expect(mocks.rpc).toHaveBeenCalledWith("accept_customer_activation_invitation", { p_token: TOKEN });
 
     mocks.rpc.mockResolvedValueOnce({
-      data: { customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "client@example.test", status: "pending" },
+      data: { customer_id: CUSTOMER_ID, business_name: "متجر اختبار", email: "archive-df74506f19f5@example.invalid", status: "pending" },
       error: null,
     });
     await expect(acceptCustomerActivationInvitation(TOKEN)).rejects.toThrow(/تفعيل حساب العميل/);
   });
 
   it("normalizes and validates the canonical customer email", () => {
-    expect(normalizeCustomerActivationEmail(" Client@Example.Test ")).toBe("client@example.test");
+    expect(normalizeCustomerActivationEmail(" archive-df74506f19f5@example.invalid ")).toBe("archive-df74506f19f5@example.invalid");
     expect(() => normalizeCustomerActivationEmail("bad-email")).toThrow(/بريدًا إلكترونيًا/);
   });
 });

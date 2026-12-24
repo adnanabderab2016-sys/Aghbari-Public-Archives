@@ -175,7 +175,7 @@ describe("outbox worker batch execution", () => {
             data: null,
             error: {
               code: "P0001",
-              message: "failed for buyer@example.com Bearer secret-token api_key=provider-secret",
+              message: "failed for archive-6a6c26195c36@example.invalid Bearer secret-token api_key=provider-secret",
             },
           };
         }
@@ -195,7 +195,7 @@ describe("outbox worker batch execution", () => {
     expect(failureCall?.parameters.p_error_class).toBe("P0001");
     const safeMessage = String(failureCall?.parameters.p_error_message);
     expect(safeMessage).toContain("[email redacted]");
-    expect(safeMessage).not.toContain("buyer@example.com");
+    expect(safeMessage).not.toContain("archive-6a6c26195c36@example.invalid");
     expect(safeMessage).not.toContain("secret-token");
     expect(safeMessage).not.toContain("provider-secret");
   });

@@ -89,7 +89,7 @@ describe("ProductMediaGallery", () => {
           images[0],
           "javascript:alert(1)",
           "http://images.example.test/unsafe.png",
-          "https://user:password@images.example.test/private.webp",
+          "https://user:archive-d7d0bb93c099@example.invalid/private.webp",
           "https://images.example.test/private.webp?token=private-token",
           "https://images.example.test/private.webp?X-Amz-Signature=private-signature",
         ]}

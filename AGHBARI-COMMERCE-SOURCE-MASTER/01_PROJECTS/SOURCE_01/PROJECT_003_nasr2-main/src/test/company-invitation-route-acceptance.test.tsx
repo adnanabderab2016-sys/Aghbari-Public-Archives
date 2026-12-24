@@ -62,7 +62,7 @@ vi.mock("@/lib/customer-company-members", () => ({
 const CUSTOMER: TestUser = {
   id: "11111111-1111-4111-8111-111111111111",
   profileId: "f1111111-1111-4111-8111-111111111111",
-  email: "customer@example.test",
+  email: "archive-06c3645baad7@example.invalid",
   name: "عميل الاختبار",
   roles: ["customer"],
   isStaff: false,
@@ -72,7 +72,7 @@ const STAFF: TestUser = {
   ...CUSTOMER,
   id: "22222222-2222-4222-8222-222222222222",
   profileId: "f2222222-2222-4222-8222-222222222222",
-  email: "staff@example.test",
+  email: "archive-ea7155153491@example.invalid",
   roles: ["admin"],
   isStaff: true,
 };

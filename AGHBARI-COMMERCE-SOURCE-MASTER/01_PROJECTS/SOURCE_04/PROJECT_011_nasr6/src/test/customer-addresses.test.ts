@@ -9,7 +9,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: { from: mocks.from, rpc: mocks.rpc 
 import { deleteCustomerAddress, fetchCustomerAddresses, saveCustomerAddress, type CustomerAddressInput } from "@/lib/customer-addresses";
 
 const VALID: CustomerAddressInput = {
-  label:"المستودع الرئيسي",recipient_name:"مؤسسة الأغبري",phone:"+967 777 123 456",
+  label:"المستودع الرئيسي",recipient_name:"مؤسسة الأغبري",phone:"+967704328095",
   address_line1:"شارع الستين، مبنى 12",address_line2:"البوابة الخلفية",city:"صنعاء",
   region:"أمانة العاصمة",postal_code:"",country:"ye",delivery_instructions:"الاتصال قبل الوصول",is_default:true,
 };
@@ -45,7 +45,7 @@ describe("customer address book data contract",()=>{
       .resolves.toBe("d1111111-1111-4111-8111-111111111111");
     expect(mocks.rpc).toHaveBeenCalledWith("save_customer_address",{
       p_address_id:null,p_label:"المستودع الرئيسي",p_recipient_name:"مؤسسة الأغبري",
-      p_phone:"+967 777 123 456",p_address_line1:"شارع الستين، مبنى 12",p_address_line2:"البوابة الخلفية",
+      p_phone:"+967704328095",p_address_line1:"شارع الستين، مبنى 12",p_address_line2:"البوابة الخلفية",
       p_city:"صنعاء",p_region:"أمانة العاصمة",p_postal_code:null,p_country:"YE",
       p_delivery_instructions:"الاتصال قبل الوصول",p_is_default:true,
     });

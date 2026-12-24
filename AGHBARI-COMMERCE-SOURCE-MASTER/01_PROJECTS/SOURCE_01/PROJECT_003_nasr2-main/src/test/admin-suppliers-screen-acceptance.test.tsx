@@ -27,8 +27,8 @@ const supplier: Supplier = {
   name: "مورد الاختبار",
   supplier_code: "SUP-00001",
   contact_name: "مسؤول المبيعات",
-  phone: "+967700000000",
-  email: "supplier@example.test",
+  phone: "+967707029357",
+  email: "archive-2de7f9ac751f@example.invalid",
   status: "active",
 };
 
@@ -112,14 +112,14 @@ describe("admin suppliers live screen acceptance", () => {
     fireEvent.click(screen.getByRole("button", { name: "إضافة مورد" }));
     fireEvent.change(screen.getByLabelText("اسم المورد"), { target: { value: "  مورد جديد  " } });
     fireEvent.change(screen.getByLabelText("جهة الاتصال"), { target: { value: "  مسؤول  " } });
-    fireEvent.change(screen.getByLabelText("الهاتف"), { target: { value: "  +967700000000  " } });
+    fireEvent.change(screen.getByLabelText("الهاتف"), { target: { value: "  +967706414765" } });
     const save = screen.getByRole("button", { name: "حفظ" });
     fireEvent.click(save);
     await waitFor(() => expect(mocks.createSupplier).toHaveBeenCalledTimes(1));
     expect(mocks.createSupplier).toHaveBeenCalledWith(expect.objectContaining({
       name: "مورد جديد",
       contact_name: "مسؤول",
-      phone: "+967700000000",
+      phone: "+967707029357",
       status: "active",
     }));
     expect(screen.getByRole("button", { name: "جارٍ الحفظ..." })).toBeDisabled();

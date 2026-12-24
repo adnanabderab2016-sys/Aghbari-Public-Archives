@@ -15,7 +15,7 @@ Accounts are referenced by their unique code in subsequent inserts.
 -- STORE SETTINGS (single row)
 -- ============================================
 INSERT INTO store_settings (id, store_name, store_email, store_phone, store_address)
-VALUES ('00000000-0000-0000-0000-000000000001', 'متجر النخبة', 'info@elite-store.sa', '+966 50 123 4567', 'الرياض، المملكة العربية السعودية')
+VALUES ('00000000-0000-0000-0000-000000000001', 'متجر النخبة', 'archive-8043dcaf3341@example.invalid', '+966 50 123 4567', 'الرياض، المملكة العربية السعودية')
 ON CONFLICT (id) DO NOTHING;
 
 -- ============================================
