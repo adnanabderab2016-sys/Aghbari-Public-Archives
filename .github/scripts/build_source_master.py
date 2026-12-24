@@ -500,9 +500,22 @@ Do not copy secrets from original environment files. Validate RLS/tenant isolati
   manifest_file="PACKAGE_MANIFESTS/"+package_id+".csv"
   csvout(PKG/manifest_file,manifest,["package_id","project","file_path","source_path","sha256","size_bytes","dependencies"])
   package_rows.append({"package_id":package_id,"package_file":name,"manifest_file":manifest_file,"purpose":"Independent project or source-residual bundle with all retained files and its project file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":"false"})
+ # Separate distribution package for the salvaged components; never package the BI application itself.
+ if reusable_candidates:
+  package_id="REUSABLE-CANDIDATE-PRODUCT-CUSTOMER"
+  package_name="AGHBARI-REUSABLE-PRODUCT-CUSTOMER-CANDIDATES.zip"
+  package_path=PKG/package_name
+  zip_tree(package_path,[candidate_root],OUT)
+  manifest=[]
+  for q in sorted(x for x in candidate_root.rglob("*") if x.is_file()):
+   member=q.relative_to(OUT).as_posix()
+   manifest.append({"package_id":package_id,"project":"REUSABLE_CANDIDATES","file_path":member,"source_path":q.relative_to(candidate_root).as_posix(),"sha256":sha(q),"size_bytes":q.stat().st_size,"dependencies":"see CANDIDATE_REUSE_NOTES.md"})
+  manifest_file="PACKAGE_MANIFESTS/"+package_id+".csv"
+  csvout(PKG/manifest_file,manifest,["package_id","project","file_path","source_path","sha256","size_bytes","dependencies"])
+  package_rows.append({"package_id":package_id,"package_file":package_name,"manifest_file":manifest_file,"purpose":"Two candidate commerce components and selected dependencies from the otherwise excluded standalone BI app; manual review required.","projects":"REUSABLE_CANDIDATES","features":"ProductCreateDialog;CustomerCreateDialog;tenant resolver and SQL reference fragments","dependencies":"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REUSABLE_CANDIDATES.csv","size_bytes":package_path.stat().st_size,"sha256":sha(package_path),"upload_order":len(package_rows)+2,"free_limit_verified":"false"})
  # Compact central index; detailed SHA-256 inventories remain per-project.
- summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions)}
- source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
+ summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions),"reusable_candidate_modules":len(reusable_candidates)}
+ source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"reusable_candidate_modules":reusable_candidates,"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
  (OUT/"00_START_HERE/SOURCE_INDEX.json").write_text(json.dumps(source_index,ensure_ascii=False,indent=2))
  guide=f"""# مكتبة مصادر متجر الأغبري — نقطة البداية
 
@@ -521,6 +534,9 @@ Do not copy secrets from original environment files. Validate RLS/tenant isolati
 > أعد الاستخدام أولاً وأكمل التنفيذ الجزئي قبل إنشاء كود بديل.
 > لا تعتبر أي سجل ميزة مكتملة لمجرد ظهوره في الفهرس. VERIFIED_PARTIAL يعني وجود رمز وجسم كود، ولا يثبت نجاح الاختبارات أو اكتمال المتطلبات.
 
+## مرشحو إعادة الاستخدام
+REUSABLE_CANDIDATES.csv يسرد مكوّني إنشاء المنتج والعميل المستخلصين من تطبيق التقارير المستقل بعد استبعاده. ارفع حزمة المرشحين المنفصلة فقط عند الحاجة، وافحص متطلبات RLS والاعتماديات قبل إعادة الاستخدام.
+
 ## الملفات
 - SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
 - FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
@@ -538,11 +554,13 @@ Do not copy secrets from original environment files. Validate RLS/tenant isolati
  csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",[refrow]+package_rows,["package_id","package_file","manifest_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  ref=PKG/"AGHBARI-REFERENCE-KIT.zip"
  refpaths=[OUT/"00_START_HERE/LOVABLE_START_HERE.md",OUT/"00_START_HERE/SOURCE_INDEX.json",OUT/"00_START_HERE/FEATURE_CATALOG.csv",OUT/"00_START_HERE/FILE_VARIANTS.csv",OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",depfile,OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv"]
+ if reusable_candidates:
+  refpaths.extend([OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv"])
  zip_tree(ref,refpaths,OUT)
  refmanifest=[{"package_id":"REFERENCE-KIT","project":"all","file_path":p.relative_to(OUT).as_posix(),"sha256":sha(p),"size_bytes":p.stat().st_size,"dependencies":"none"} for p in refpaths]
  csvout(PKG/"PACKAGE_MANIFESTS/REFERENCE-KIT.csv",refmanifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
  package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":"false"})
- csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",package_rows,["package_id","package_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
+ csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",package_rows,["package_id","package_file","manifest_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  # Complete hash ledger is in the master folder, excluding only the ledger itself.
  sums=OUT/"00_START_HERE/SHA256SUMS.txt"
  with sums.open("w",encoding="utf-8") as f:
