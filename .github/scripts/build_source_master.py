@@ -704,7 +704,7 @@ REUSABLE_CANDIDATES.csv يسرد مجموعات مرشحة لواجهة المن
   if not original.exists():source_unchanged_errors.append("missing:"+archive["name"]);continue
   if original.stat().st_size!=archive["size"] or blob(original.read_bytes())!=archive["blob"]:
    source_unchanged_errors.append("changed:"+archive["name"])
- nested_failures=[x for x in reports if x["status"]=="NESTED_EXTRACTION_FAILED"]
+ nested_failures=[x for x in reports if x["status"] in {"NESTED_EXTRACTION_FAILED","NESTED_ARCHIVE_UNRECOGNIZED_MAGIC"}]
  result={**summary,
   "archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),
   "archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),
