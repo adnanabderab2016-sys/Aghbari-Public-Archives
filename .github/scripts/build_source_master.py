@@ -293,7 +293,7 @@ def main():
    current=source_project["root"]/relative
    if not current.is_file() or current.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:continue
    body=current.read_text("utf-8",errors="ignore")
-   for specifier in re.findall(r"(?:from|import)\\s*[\\\"'](@/[^\\\"']+|\\.\\.?/[^\\\"']+)[\\\"']",body):
+      for specifier in re.findall(r"""(?:from|import)\s*["'](@/[^"']+|\.\.?/[^"']+)["']""",body):
     if specifier.startswith("@/"):base_path=source_project["root"]/"src"/specifier[2:]
     else:base_path=current.parent/specifier
     possibilities=[base_path,Path(str(base_path)+".ts"),Path(str(base_path)+".tsx"),Path(str(base_path)+".js"),Path(str(base_path)+".jsx"),Path(str(base_path)+".json"),base_path/"index.ts",base_path/"index.tsx",base_path/"index.js"]
@@ -356,10 +356,32 @@ Do not copy secrets from original environment files. Validate RLS/tenant isolati
 """
   note_path=candidate_root/"CANDIDATE_REUSE_NOTES.md";note_path.write_text(notes,encoding="utf-8")
   candidate_file_rows.append({"file_path":"CANDIDATE_REUSE_NOTES.md","size_bytes":note_path.stat().st_size,"sha256":sha(note_path)})
-  reusable_candidates.extend([
-   {"candidate_id":"CAND-001","candidate_name":"Tenant-scoped product creation dialog","source_archive":source_project["archive"],"source_project":source_project["name"],"source_path":"src/components/ProductCreateDialog.tsx","included_path":str((candidate_root/"src/components/ProductCreateDialog.tsx").relative_to(OUT)),"status":"REVIEW_CANDIDATE","evidence":"Resolves tenant through current_company_id; calls import_upsert_product with bounded timeout; reads product back under the same company and checks tenant identity.","known_gaps":"Target schema/RPC grants/RLS compatibility not tested."},
-   {"candidate_id":"CAND-002","candidate_name":"Customer creation dialog","source_archive":source_project["archive"],"source_project":source_project["name"],"source_path":"src/components/CustomerCreateDialog.tsx","included_path":str((candidate_root/"src/components/CustomerCreateDialog.tsx").relative_to(OUT)),"status":"REVIEW_CANDIDATE_PARTIAL","evidence":"Validates customer name, non-negative credit limit and payment-term range; resolves company from current_company_id and inserts with company_id.","known_gaps":"No persistence readback or explicit duplicate/idempotency guard in the component."}
-  ])
+  candidate_groups=[
+   ("CAND-001","Tenant-aware product and customer creation UI",lambda path:path in {"src/components/ProductCreateDialog.tsx","src/components/CustomerCreateDialog.tsx"},"ProductCreateDialog validates SKU/name/unit and stock/price fields, calls tenant-scoped import_upsert_product RPC, then performs company-scoped readback; CustomerCreateDialog validates credit and payment terms and inserts within the active company.","Customer form lacks readback and explicit duplicate/idempotency protection; both require target schema and RLS compatibility review."),
+   ("CAND-002","Canonical import, Onyx Pro and accounting file pipeline",lambda path:path.startswith("src/lib/import/") or path.startswith("src/lib/import-pipeline/") or path in {"src/lib/file-engine/import-classifier.ts","src/lib/universalImportContract.ts","src/routes/api/canonical-import-execute.ts","src/server/canonical-import-execute.server.ts","src/views/CanonicalImportPage.tsx","src/views/ImportPage.tsx","drizzle/migrations/0003_import_create_job_with_source_file.sql"},"The source contains import preview/commit, header mapping and normalization, file lifecycle, folder job/watch orchestration, import idempotency, reconciliation guards and an Onyx Pro adapter/header catalog.","This pipeline originated in a standalone BI application; import it selectively. Reconcile accounting entities, tenant boundaries, migrations and file lifecycle before use."),
+   ("CAND-003","Inventory, reorder and supplier procurement algorithms",lambda path:("src/lib/free-toolbox/" in path and re.search(r"(inventory|reorder|supplier|product-family|stockout|tenant-guard)",Path(path).name,re.I)) or path in {"src/lib/intelligence/inventoryData.ts","src/lib/intelligence/inventoryEngine.ts","src/lib/inventory-intelligence.ts"},"Includes inventory command-center/dynamics/velocity/liquidity, reorder engine/policy, stockout-loss and supplier-purchase decision modules.","Decision algorithms are static source candidates; validate inputs, unit conventions, stock ledger and financial effects before integration."),
+   ("CAND-004","Product/customer demand and supplier intelligence",lambda path:path.startswith("src/lib/product-intelligence/") or (path.startswith("src/lib/free-toolbox/") and re.search(r"customer-product",Path(path).name,re.I)),"Contains customer-product demand, demand/capacity/risk/seasonality, product-family and identity normalization, purchase decision, substitution and supplier intelligence modules.","These are analytic/decision modules, not an ERP source of truth; confirm data provenance, freshness and store relevance before reuse."),
+   ("CAND-005","Tenant context, Supabase client and schema references",lambda path:path=="src/lib/supabase.ts" or path=="src/lib/tenantContext.ts" or path.startswith("src/integrations/supabase/") or path.startswith("drizzle/migrations/0001_") or path=="docs/reusable-commerce-functions.sql","Provides the source tenant resolver, Supabase client/storage/types and selected company/import SQL/migration references.","These definitions came from a different BI schema. They are reference material only and must not be deployed or trusted without target-schema, grants, RLS and migration review.")
+  ]
+  for candidate_id,candidate_name,matches,evidence,gaps in candidate_groups:
+   selected_rows=[row for row in candidate_file_rows if matches(row["file_path"])]
+   if not selected_rows:continue
+   included_paths=[str((candidate_root/row["file_path"]).relative_to(OUT)) for row in selected_rows]
+   symbol_names=[]
+   for row in selected_rows:
+    source_file=candidate_root/row["file_path"]
+    if source_file.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs",".sql"}:continue
+    body=source_file.read_text("utf-8",errors="ignore")
+    for symbol in symbols(source_file,body):
+     if symbol[0] not in symbol_names:symbol_names.append(symbol[0])
+   reusable_candidates.append({
+    "candidate_id":candidate_id,"candidate_name":candidate_name,"source_archive":source_project["archive"],"source_project":source_project["name"],
+    "source_path":";".join(row["file_path"] for row in selected_rows[:40]),
+    "included_path":";".join(included_paths[:40]),
+    "status":"REVIEW_CANDIDATE" if candidate_id=="CAND-001" else "REVIEW_CANDIDATE_PARTIAL",
+    "evidence":evidence+" Representative symbols: "+";".join(symbol_names[:25]),
+    "known_gaps":gaps,"file_count":len(selected_rows),"related_files_omitted":max(0,len(selected_rows)-40)
+   })
  if reusable_candidates:
   csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps"])
   csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv",candidate_file_rows,["file_path","size_bytes","sha256"])
