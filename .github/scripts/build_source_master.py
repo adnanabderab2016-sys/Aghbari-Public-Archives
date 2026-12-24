@@ -67,13 +67,23 @@ def nested_extract(root,reports):
   folder,depth=queue.pop(0)
   if depth>=4:continue
   for p in list(folder.rglob("*")):
-   if not p.is_file() or p.suffix.lower() not in {".zip",".rar"}:continue
+   if not p.is_file() or p.suffix.lower() not in {".zip",".rar",".7z"}:continue
    key=(str(p),p.stat().st_size)
    if key in seen:continue
    seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
    try:
-    zip_extract(p,dest) if p.suffix.lower()==".zip" else rar_extract(p,dest)
-    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded"})
+    with p.open("rb") as stream:magic=stream.read(8)
+    if magic.startswith((b"PK\\x03\\x04",b"PK\\x05\\x06",b"PK\\x07\\x08")):
+     zip_extract(p,dest)
+    elif magic.startswith(b"Rar!\\x1a\\x07") or magic.startswith(b"7z\\xbc\\xaf\\x27\\x1c"):
+     rar_extract(p,dest)
+    else:
+     # Extension is not proof of format: try content-aware extractors before treating it as opaque.
+     try:rar_extract(p,dest)
+     except Exception as extraction_error:
+      reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+      continue
+    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after inspecting file signature"})
     queue.append((dest,depth+1))
    except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
 def project_roots(ex):
@@ -148,10 +158,28 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
    if p.suffix.lower() in TEXT_EXT or p.name.lower() in {"dockerfile","makefile"}:
     try:
      txt=data.decode("utf-8")
-     if p.suffix.lower() in {".csv",".json",".sql"} and len(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}",txt))>=3:
+     lower_rel=rel.lower()
+     lockfile=p.name.lower() in {"package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock"}
+     source_implementation=(p.suffix.lower() in {".sql",".ts",".tsx",".js",".jsx",".mjs",".cjs",".py"} or "/migrations/" in lower_rel or "/tests/" in lower_rel or "/test/" in lower_rel)
+     email_pattern=r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}"
+     phone_pattern=r"(?<!\\w)(?:\\+?967|00967)[\\s()\\-]*(?:[0-9][\\s()\\-]*){8,10}(?!\\w)|(?<!\\w)7[0-9](?:[\\s\\-]?[0-9]){7}(?!\\w)"
+     if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(email_pattern,txt))>=3:
       excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_data_export_multiple_emails"});continue
-     if p.suffix.lower() in {".csv",".json"} and len(re.findall(r"(?:\+?967|00967|7[0-9])[0-9 ()-]{7,}",txt))>=5:
+     if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(phone_pattern,txt))>=5:
       excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_phone_data_export"});continue
+     if source_implementation:
+      def redact_email(m):
+       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":"email-address","action":"pseudonymized"})
+       digest=hashlib.sha256(m.group(0).lower().encode()).hexdigest()[:12]
+       return "archive-"+digest+"@example.invalid"
+      txt=re.sub(email_pattern,redact_email,txt)
+      def redact_phone(m):
+       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":"phone-number","action":"pseudonymized"})
+       digest=hashlib.sha256(m.group(0).encode()).hexdigest()[:7]
+       local="70"+str(int(digest,16)%10000000).zfill(7)
+       digits=re.sub(r"\\D","",m.group(0))
+       return "+967"+local if digits.startswith("967") or digits.startswith("00967") or m.group(0).strip().startswith("+") else local
+      txt=re.sub(phone_pattern,redact_phone,txt)
      for pat,label in SECRET:
       def sub(m):
        redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":label,"action":"value_redacted"})
@@ -293,7 +321,7 @@ def main():
    current=source_project["root"]/relative
    if not current.is_file() or current.suffix.lower() not in {".ts",".tsx",".js",".jsx",".mjs",".cjs"}:continue
    body=current.read_text("utf-8",errors="ignore")
-   for specifier in re.findall(r"""(?:from|import)\s*["'](@/[^"']+|\.\.?/[^"']+)["']""",body):
+    for specifier in re.findall(r"""(?:from|import)\s*["'](@/[^"']+|\.\.?/[^"']+)["']""",body):
     if specifier.startswith("@/"):base_path=source_project["root"]/"src"/specifier[2:]
     else:base_path=current.parent/specifier
     possibilities=[base_path,Path(str(base_path)+".ts"),Path(str(base_path)+".tsx"),Path(str(base_path)+".js"),Path(str(base_path)+".jsx"),Path(str(base_path)+".json"),base_path/"index.ts",base_path/"index.tsx",base_path/"index.js"]
