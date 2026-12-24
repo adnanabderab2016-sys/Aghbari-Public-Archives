@@ -74,28 +74,39 @@ def nested_extract(root,reports):
    try:
     zip_extract(p,dest) if p.suffix.lower()==".zip" else rar_extract(p,dest)
     reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded"})
-    p.unlink();queue.append((dest,depth+1))
+    queue.append((dest,depth+1))
    except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
 def project_roots(ex):
  cand=set()
+ def safe_relative(path):
+  try: rel=path.relative_to(ex)
+  except ValueError:return False
+  return not any(part in SKIP_DIR for part in rel.parts)
  for p in ex.rglob("package.json"):
-  if not any(x in SKIP_DIR for x in p.parts):cand.add(p.parent)
- for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
-  for p in ex.rglob(marker):
-   if not any(x in SKIP_DIR for x in p.parts):cand.add(p.parent)
- if not cand and any(p.suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for p in ex.rglob("*") if p.is_file()):cand.add(ex)
- ordered=sorted(cand,key=lambda p:(len(p.parts),str(p)));keep=[]
+  if safe_relative(p):cand.add(p.parent)
+ if not cand:
+  for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
+   for p in ex.rglob(marker):
+    if not safe_relative(p):continue
+    if marker in {"supabase/config.toml","prisma/schema.prisma"}:cand.add(p.parent.parent)
+    else:cand.add(p.parent)
+ if not cand and any(p.suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for p in ex.rglob("*") if p.is_file() and safe_relative(p)):cand.add(ex)
+ ordered=sorted(cand,key=lambda p:(len(p.relative_to(ex).parts),str(p)));keep=[]
  for c in ordered:
   if not any(k==c or k in c.parents for k in keep):keep.append(c)
  return keep or ([ex] if any(ex.iterdir()) else [])
 def signals(root):
  found=set();core=set()
  for p in root.rglob("*"):
-  if not p.is_file() or any(x in SKIP_DIR for x in p.parts):continue
+  if not p.is_file():continue
+  try: rel=p.relative_to(root)
+  except ValueError:continue
+  if any(part in SKIP_DIR for part in rel.parts):continue
   if p.stat().st_size>600000 or (p.suffix.lower() not in TEXT_EXT and p.name.lower() not in {"dockerfile","makefile"}):continue
-  try:s=(str(p.relative_to(root))+" "+p.read_text("utf-8",errors="ignore")[:70000]).lower()
+  try: body=(str(rel)+" "+p.read_text("utf-8",errors="ignore")[:70000]).lower()
   except Exception:continue
-  found.update(t for t in TERMS if t in s);core.update(t for t in CORE if t in s)
+  found.update(t for t in TERMS if t in body)
+  core.update(t for t in CORE if t in body)
  return found,core
 def slug(s):return (re.sub(r"[^A-Za-z0-9._-]+","-",s).strip("-").lower() or "project")[:48]
 def tech(root):
