@@ -333,27 +333,31 @@ def main():
    candidate_file_rows.append({"file_path":"docs/reusable-commerce-functions.sql","size_bytes":sql_target.stat().st_size,"sha256":sha(sql_target)})
   notes="""# Reusable commerce candidates from the excluded Report-Advisor application
 
-This bundle does not include the standalone BI / Report-Advisor application. Its parent project was excluded because its route metadata explicitly identifies it as a business-intelligence and report-advisor product.
+The containing BI / Report-Advisor application is excluded from the commerce project set because its routes identify it as a standalone business-intelligence and report-advisor product. This package preserves only selected source modules that may be useful to the commerce store; it is not a second application and is not ready to merge wholesale.
 
-## Candidate 1 — ProductCreateDialog
-Original path: src/components/ProductCreateDialog.tsx.
-Static source evidence: validates SKU, name, unit and non-negative cost/selling/min-stock/reorder values; resolves the authenticated tenant using current_company_id; calls import_upsert_product; uses a bounded timeout; reads the product back under the same company and checks tenant identity before reporting success.
-Status: REVIEW_CANDIDATE. Not run against the target application or runtime-tested here.
+## Candidate groups
+1. Product and customer forms: ProductCreateDialog validates SKU, name, unit, price and stock inputs; it resolves the current tenant, calls import_upsert_product with a bounded timeout and verifies persistence with a company-scoped readback. CustomerCreateDialog validates name, credit limit and payment term bounds and inserts under the active company. Customer dialog has no readback or explicit idempotency/duplicate guard.
+2. Canonical import and Onyx/accounting pipeline: selected source modules include import preview/commit, header normalization/mapping, entity resolution, folder job/watch orchestration, file lifecycle, import idempotency, incremental row diff/ledger, reconciliation guards, Onyx Pro adapter/header catalog, and import UI/server entry points.
+3. Inventory and replenishment: selected modules include inventory command-center/dynamics/velocity/liquidity, reorder engine/policy, stockout loss and supplier purchase-decision helpers.
+4. Product/customer decision modules: selected modules include product/customer demand, demand capacity/risk/seasonality, product identity/family, substitution, purchase and supplier intelligence.
+5. Tenant and persistence support: selected tenant resolver, Supabase client/types/preview storage, and local source dependencies are retained. Selected Drizzle migration files and SQL function excerpts are references only.
 
-## Candidate 2 — CustomerCreateDialog
-Original path: src/components/CustomerCreateDialog.tsx.
-Static source evidence: validates name, non-negative credit limit and bounded payment terms; resolves the current company and performs a company-scoped customer insert.
-Known gap: the visible implementation has no persistence readback or explicit idempotency/duplicate guard. Treat as partial and harden before reuse.
-
-## Included dependencies and SQL references
-- Supabase client wrapper, preview auth storage, generated database types and the tenant resolver are included at their original relative paths.
+## Source and dependency scope
+- Original source project: free-dev-lab inside github-nsadnan20-ship-it-complete.zip. It remains listed as excluded from the full commerce project set; only selected files and their local import dependencies are preserved here.
+- Local TypeScript/React import dependencies are followed recursively where resolvable and kept at the original relative paths below this candidate folder.
 - docs/reusable-commerce-functions.sql contains only selected definitions: current_company_id, normalize_import_key, import_upsert_product and import_upsert_customer. It is a reference excerpt, NOT a migration and MUST NOT be applied directly.
-- These functions assume the source schema's companies, company_memberships, products, customers and auth.uid() model plus matching grants and RLS. Review against the target store schema before reuse.
-- Dialogs use Tailwind utilities and project theme classes; adapt presentation tokens intentionally rather than importing the BI application's whole design system.
+- drizzle/migrations/0001 and 0003 are kept as reference candidates, not an approved migration sequence.
+- These functions and migrations assume the source schema's companies, company_memberships, products, customers, auth.uid(), grants and RLS policies. Reconcile every dependency with the target Aghbari schema before any reuse.
+- Dialogs and pages use Tailwind utilities and source theme classes; adapt presentation tokens intentionally. No full BI design system or BI route shell is included.
 
-## Safety and acceptance
-Do not copy secrets from original environment files. Validate RLS/tenant isolation, duplicate handling, source compatibility, grants and readback behavior in a disposable test environment before merging.
+## Verification boundaries and risks
+- Candidate status means source files and code symbols were inspected, not that runtime behavior was exercised.
+- The import pipeline may contain report-ingestion-specific contracts that need adaptation before accounting-system import.
+- Inventory and reorder algorithms must be checked against the store's authoritative stock ledger, units, reservations, source-of-truth, idempotency and audit rules.
+- Demand/intelligence helpers are not an ERP source of truth. Verify data provenance, tenant isolation, freshness and decision semantics.
+- Validate RLS, grants, migration order, tenant isolation and persistence readback in a disposable test environment before merge. No production database was modified.
 """
+
   note_path=candidate_root/"CANDIDATE_REUSE_NOTES.md";note_path.write_text(notes,encoding="utf-8")
   candidate_file_rows.append({"file_path":"CANDIDATE_REUSE_NOTES.md","size_bytes":note_path.stat().st_size,"sha256":sha(note_path)})
   candidate_groups=[
@@ -383,7 +387,7 @@ Do not copy secrets from original environment files. Validate RLS/tenant isolati
     "known_gaps":gaps,"file_count":len(selected_rows),"related_files_omitted":max(0,len(selected_rows)-40)
    })
  if reusable_candidates:
-  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps"])
+  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps","file_count","related_files_omitted"])
   csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv",candidate_file_rows,["file_path","size_bytes","sha256"])
  for p in selected:
   i=len(projects)+1;dest=OUT/"01_PROJECTS"/p["source_id"]/(f"PROJECT_{i:03d}_{slug(p['name'])}")
