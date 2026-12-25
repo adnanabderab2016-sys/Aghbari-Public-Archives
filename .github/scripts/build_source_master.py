@@ -140,7 +140,14 @@ def nested_extract(root,reports):
  queue=[(root,0)];seen=set()
  while queue:
   folder,depth=queue.pop(0)
-  if depth>=4:continue
+  if depth>=4:
+   for base,dirs,files in os.walk(folder):
+    dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
+    for filename in files:
+     p=Path(base)/filename
+     if p.suffix.lower() in {".zip",".rar",".7z"}:
+      reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_DEPTH_LIMIT_NOT_EXTRACTED","destination":"","notes":"Depth limit reached; original container remains in preserved source archive; size_bytes="+str(p.stat().st_size)+"; sha256="+sha(p)})
+   continue
   for base,dirs,files in os.walk(folder):
    dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
    for filename in files:
@@ -155,22 +162,24 @@ def nested_extract(root,reports):
       except Exception as zip_error:
        try:
         recovery=zip_partial_recover(p,dest)
-        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_PARTIAL_RECOVERED","destination":str(dest.relative_to(root)),"notes":"Local-file recovery only; verified_entries="+str(recovery["validated_entries"])+"; files_written="+str(recovery["files_written"])+"; vendor_licenses="+str(recovery["vendor_licenses_written"])+"; skipped="+str(recovery["skipped_entries"])+"; truncated_member="+recovery["truncated_member"]+"; sha256="+recovery["sha256"]+"; original archive retained"})
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_PARTIAL_RECOVERED","destination":str(dest.relative_to(root)),"notes":"Local-file recovery only; verified_entries="+str(recovery["validated_entries"])+"; files_written="+str(recovery["files_written"])+"; vendor_licenses="+str(recovery["vendor_licenses_written"])+"; skipped="+str(recovery["skipped_entries"])+"; truncated_member="+recovery["truncated_member"]+"; sha256="+recovery["sha256"]+"; size_bytes="+str(p.stat().st_size)+"; original container retained in original outer archive"})
         queue.append((dest,depth+1))
        except Exception as recovery_error:
-        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":"ZIP open error: "+str(zip_error)[:300]+"; partial recovery: "+str(recovery_error)[:500]})
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":"ZIP open error: "+str(zip_error)[:300]+"; partial recovery: "+str(recovery_error)[:500]+"; size_bytes="+str(p.stat().st_size)+"; sha256="+sha(p)})
        continue
      else:
       with p.open("rb") as stream:magic=stream.read(8)
-      if magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):rar_extract(p,dest)
+      if magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):
+       rar_extract(p,dest)
       else:
        try:rar_extract(p,dest)
        except Exception as extraction_error:
-        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original container retained in original outer archive; header="+magic.hex()+"; "+str(extraction_error)[:500]+"; size_bytes="+str(p.stat().st_size)+"; sha256="+sha(p)})
         continue
-     reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after checking its content"})
+     reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after checking its content; size_bytes="+str(p.stat().st_size)+"; sha256="+sha(p)})
      queue.append((dest,depth+1))
-    except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
+    except Exception as e:
+     reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:650]+"; size_bytes="+str(p.stat().st_size)+"; sha256="+sha(p)})
 def project_roots(ex):
  cand=set()
  for base,dirs,files in os.walk(ex):
@@ -216,6 +225,7 @@ def skip_reason(rel,name):
  if any(x in Path(rel).parts[:-1] for x in SKIP_DIR):return "dependency_or_build_cache"
  low=name.lower()
  if low==".env" or (low.startswith(".env.") and low not in {".env.example",".env.sample",".env.template"}):return "environment_file_excluded"
+ if Path(name).suffix.lower() in {".zip",".rar",".7z"}:return "nested_archive_container_kept_in_original_source_only"
  if low.endswith((".pem",".key",".p12",".pfx",".keystore",".p8")) or low in {"id_rsa","id_ed25519","id_ecdsa","id_dsa"}:return "private_key_material"
  if Path(name).suffix.lower() in SKIP_EXT:return "temporary_or_log"
  if low in {"thumbs.db",".ds_store"}:return "os_metadata"
@@ -777,7 +787,7 @@ REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر �
 - DEPENDENCY_MAP.json وUNIQUE_FEATURES_INDEX.csv: خريطة الاعتماديات والفهرس العابر للمشاريع.
 - ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_FILES.csv وEXCLUDED_PROJECTS.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: سجلات الاستخراج والاستبعاد والأمن والتراخيص.
 
-الحد الرسمي المنشور لرفع الملف في Lovable Free هو 20 MB لكل ملف؛ قورنت أحجام الحزم بهذا الحد. لم يُنفّذ اختبار رفع داخل حسابك أو اختبار مزامنة GitHub من Lovable. لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS.
+الحد الرسمي المنشور لرفع الملف في Lovable Free هو 20 MB لكل ملف؛ قورنت أحجام الحزم بهذا الحد. لم يُنفّذ اختبار رفع داخل حسابك أو اختبار مزامنة GitHub من Lovable. تُفك الأرشيفات المتداخلة أولاً، ولا تُنسخ حاويات ZIP/RAR/7z إلى المكتبة المفكوكة؛ تبقى ملفات الحاويات الأصلية داخل الأرشيفات الأصلية وتُوثّق بصماتها ونتائج فكها في ARCHIVE_EXTRACTION_REPORT.csv. لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS.
 """
 
  (OUT/"00_START_HERE/LOVABLE_START_HERE.md").write_text(guide,encoding="utf-8")
@@ -845,7 +855,8 @@ REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر �
   if original.stat().st_size!=archive["size"] or blob(original.read_bytes())!=archive["blob"]:
    source_unchanged_errors.append("changed:"+archive["name"])
  nested_partial=[x for x in reports if x["status"]=="NESTED_PARTIAL_RECOVERED"]
- nested_failures=[x for x in reports if x["status"] in {"NESTED_EXTRACTION_FAILED","NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","NESTED_PARTIAL_RECOVERED"}]
+ nested_containers=[q.relative_to(OUT).as_posix() for q in OUT.rglob("*") if q.is_file() and q.suffix.lower() in {".zip",".rar",".7z"}]
+ nested_failures=[x for x in reports if x["status"] in {"NESTED_EXTRACTION_FAILED","NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","NESTED_PARTIAL_RECOVERED","NESTED_DEPTH_LIMIT_NOT_EXTRACTED"}]
  result={**summary,
   "archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),
   "archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),
@@ -853,6 +864,8 @@ REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر �
   "nested_archive_failure_paths":[x["archive"] for x in nested_failures],
   "nested_archive_partial_recoveries":len(nested_partial),
   "nested_archive_partial_recovery_paths":[x["archive"] for x in nested_partial],
+  "nested_archive_containers_in_master":len(nested_containers),
+  "nested_archive_container_paths":nested_containers[:100],
   "reference_kit_bytes":ref.stat().st_size,
   "complete_zip_bytes":full.stat().st_size,
   "complete_zip_sha256":sha(full),
@@ -866,6 +879,6 @@ REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر �
   "oversize_free_packages":[{"package_id":p["package_id"],"package_file":p["package_file"],"size_bytes":p["size_bytes"]} for p in package_rows if int(p["size_bytes"])>LOVABLE_FREE_UPLOAD_LIMIT_BYTES],
   "lovable_access_verified":False}
  (PKG/"BUILD_RESULT.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
- if result["archives_failed"] or errors or folder_zip_errors or package_validation_errors or source_unchanged_errors or candidate_validation_errors or feature_evidence_errors:sys.exit(2)
+ if result["archives_failed"] or errors or folder_zip_errors or package_validation_errors or source_unchanged_errors or candidate_validation_errors or feature_evidence_errors or nested_containers:sys.exit(2)
  print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
