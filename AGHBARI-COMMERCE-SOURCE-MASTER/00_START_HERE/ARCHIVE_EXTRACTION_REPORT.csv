@@ -1,8 +1,8 @@
 ﻿archive,status,destination,notes
-Nasr2-main/Nasr2-main/docs/project-bolt-github-7sl6ykzz (5).zip,NESTED_EXTRACTED,Nasr2-main/Nasr2-main/docs/project-bolt-github-7sl6ykzz (5)__EXTRACTED,Nested archive expanded after checking its content
+Nasr2-main/Nasr2-main/docs/project-bolt-github-7sl6ykzz (5).zip,NESTED_EXTRACTED,Nasr2-main/Nasr2-main/docs/project-bolt-github-7sl6ykzz (5)__EXTRACTED,Nested archive expanded after checking its content; size_bytes=2699154; sha256=0a71e066357d59e60e33e7f63d8afa3c645d48dc3a29c69ed64decb9ab131a20
 4Project.rar,EXTRACTED,SOURCE_01,Outer archive integrity and extraction succeeded
 4ProjectNs20AndAhmes.rar,EXTRACTED,SOURCE_02,Outer archive integrity and extraction succeeded
-Nasr5-main/Nasr5-main/aghbari-export.zip,NESTED_EXTRACTED,Nasr5-main/Nasr5-main/aghbari-export__EXTRACTED,Nested archive expanded after checking its content
-Nasr5-main/Nasr5-main/project.zip,NESTED_PARTIAL_RECOVERED,Nasr5-main/Nasr5-main/project__EXTRACTED,Local-file recovery only; verified_entries=820; files_written=29; vendor_licenses=23; skipped=790; truncated_member=./node_modules/@babel/types/lib/builders/flow/createFlowUnionType.js; sha256=188f5fef037693abdf5993a47e4d7d67c025345086e910c345ce19e2026d9d14; original archive retained
+Nasr5-main/Nasr5-main/aghbari-export.zip,NESTED_EXTRACTED,Nasr5-main/Nasr5-main/aghbari-export__EXTRACTED,Nested archive expanded after checking its content; size_bytes=983035; sha256=ba9f193368881d570759217464ea939978de63a52049ac93ca48d1600a0ee112
+Nasr5-main/Nasr5-main/project.zip,NESTED_PARTIAL_RECOVERED,Nasr5-main/Nasr5-main/project__EXTRACTED,Local-file recovery only; verified_entries=820; files_written=29; vendor_licenses=23; skipped=790; truncated_member=./node_modules/@babel/types/lib/builders/flow/createFlowUnionType.js; sha256=188f5fef037693abdf5993a47e4d7d67c025345086e910c345ce19e2026d9d14; size_bytes=4118310; original container retained in original outer archive
 ahadnanmo4Project.rar,EXTRACTED,SOURCE_03,Outer archive integrity and extraction succeeded
 github-nsadnan20-ship-it-complete.zip,EXTRACTED,SOURCE_04,Outer archive integrity and extraction succeeded

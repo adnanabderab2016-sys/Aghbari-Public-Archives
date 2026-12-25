@@ -242,7 +242,7 @@
         "supabase",
         "drizzle"
       ],
-      "files": 1903,
+      "files": 1902,
       "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_01_project_003_nasr2-main.csv"
     },
     {
@@ -613,7 +613,7 @@
         "src/App.tsx",
         "supabase"
       ],
-      "files": 109,
+      "files": 107,
       "file_index": "00_START_HERE/PROJECT_FILE_INDEXES/01_projects_source_03_project_008_nasr5-main.csv"
     },
     {
@@ -1142,7 +1142,7 @@
   "counts": {
     "archives": 4,
     "projects": 13,
-    "files": 8386,
+    "files": 8383,
     "duplicate_hash_groups": 1942,
     "duplicate_copies_preserved": 4959,
     "identical_file_groups": 1898,
@@ -1151,13 +1151,13 @@
     "features_with_code_evidence": 2207,
     "declaration_only": 0,
     "licenses": 24,
-    "excluded_files": 3,
-    "excluded_file_records": 3,
+    "excluded_files": 6,
+    "excluded_file_records": 6,
     "excluded_projects": 5,
     "redactions": 2844,
     "reusable_candidate_modules": 15,
     "reusable_candidate_files": 449,
-    "total_indexed_source_files": 8835
+    "total_indexed_source_files": 8832
   },
   "verification": {
     "archive_integrity": "see extraction report per archive",
