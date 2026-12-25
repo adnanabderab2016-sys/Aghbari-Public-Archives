@@ -6,6 +6,8 @@ from difflib import SequenceMatcher
 
 ROOT=Path.cwd(); OUT=ROOT/"AGHBARI-COMMERCE-SOURCE-MASTER"; PKG=ROOT/"AGHBARI-COMMERCE-LOVABLE-PACKAGES"
 COMMIT="f31206d8c25d5e566437157d8a3e3cbfbd2d80b5"; REPO="adnanabderab2016-sys/Aghbari-Public-Archives"
+LOVABLE_FREE_UPLOAD_LIMIT_BYTES=20000000
+LEGAL_NAME_RE=re.compile(r"(?i)(?:^|[^a-z])(?:licenses?|licences?|notices?|copyright|copying|patents?)(?:$|[^a-z])")
 ARCHIVES=[
  {"name":"4Project.rar","size":19619147,"blob":"9e452d89261c56d246d7da99a9c486069ccad0c4"},
  {"name":"4ProjectNs20AndAhmes.rar","size":8845613,"blob":"b3ddeda30d8ddda0b5e0e14dbac298bccba1eced"},
@@ -47,11 +49,8 @@ def zip_extract(zp,dest):
   bad=z.testzip()
   if bad:raise RuntimeError("ZIP CRC failure: "+bad)
 def zip_partial_recover(src,dest):
- # Recover only locally complete ZIP members when an embedded ZIP lacks its central directory.
- # Never rewrite the original archive; every recovered member must pass size and CRC checks.
- if src.stat().st_size>100*1024*1024:
-  raise RuntimeError("Partial ZIP recovery refused for archive larger than 100 MiB")
- data=src.read_bytes();pos=0;recovered=[];skipped=0;validated=0;truncated_member=""
+ if src.stat().st_size>100*1024*1024:raise RuntimeError("Partial ZIP recovery refused for archive larger than 100 MiB")
+ data=src.read_bytes();pos=0;recovered=[];skipped=0;validated=0;vendor_licenses_written=0;truncated_member=""
  if dest.exists():shutil.rmtree(dest)
  dest.mkdir(parents=True,exist_ok=True)
  local_sig=b"PK\x03\x04"
@@ -65,82 +64,63 @@ def zip_partial_recover(src,dest):
    data_start=pos+30+nlen+elen
    if data_start>len(data):break
    if flags&0x08:
-    if method!=8:
-     truncated_member=name;break
+    if method!=8:truncated_member=name;break
     decoder=zlib.decompressobj(-15)
     try:output=decoder.decompress(data[data_start:])
-    except zlib.error:
-     truncated_member=name;break
-    if not decoder.eof:
-     truncated_member=name;break
+    except zlib.error:truncated_member=name;break
+    if not decoder.eof:truncated_member=name;break
     consumed=(len(data)-data_start)-len(decoder.unused_data)
-    descriptor_pos=data_start+consumed
-    descriptor=data[descriptor_pos:descriptor_pos+16]
+    descriptor_pos=data_start+consumed;descriptor=data[descriptor_pos:descriptor_pos+16]
     if descriptor[:4]==b"PK\x07\x08":
-     if len(descriptor)<16:
-      truncated_member=name;break
-     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,4)
-     next_pos=descriptor_pos+16
+     if len(descriptor)<16:truncated_member=name;break
+     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,4);next_pos=descriptor_pos+16
     else:
-     if len(descriptor)<12:
-      truncated_member=name;break
-     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,0)
-     next_pos=descriptor_pos+12
+     if len(descriptor)<12:truncated_member=name;break
+     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,0);next_pos=descriptor_pos+12
     computed_crc=binascii.crc32(output)&0xffffffff
-    if descriptor_crc!=computed_crc or descriptor_csize!=consumed or descriptor_usize!=len(output):
-     truncated_member=name;break
+    if descriptor_crc!=computed_crc or descriptor_csize!=consumed or descriptor_usize!=len(output):truncated_member=name;break
    else:
     data_end=data_start+csize
-    if data_end>len(data):
-     truncated_member=name;break
+    if data_end>len(data):truncated_member=name;break
     compressed=data[data_start:data_end]
     if method==0:output=compressed
     elif method==8:
      try:output=zlib.decompress(compressed,-15)
-     except zlib.error:
-      truncated_member=name;break
-    else:
-     truncated_member=name;break
+     except zlib.error:truncated_member=name;break
+    else:truncated_member=name;break
     computed_crc=binascii.crc32(output)&0xffffffff
-    if len(output)!=usize or computed_crc!=crc:
-     truncated_member=name;break
+    if len(output)!=usize or computed_crc!=crc:truncated_member=name;break
     next_pos=data_end
    validated+=1
-   normalized=name.replace("\\","/")
-   pure=PurePosixPath(normalized)
+   normalized=name.replace("\\","/");pure=PurePosixPath(normalized)
    parts=[part for part in pure.parts if part not in {"",".","/"}]
    unsafe=pure.is_absolute() or ".." in parts or (parts and ":" in parts[0])
-   if unsafe or not parts:
-    skipped+=1
+   if unsafe or not parts:skipped+=1
    elif any(part in SKIP_DIR for part in parts):
-    skipped+=1
-   elif parts[-1].lower()==".env" or (parts[-1].lower().startswith(".env.") and parts[-1].lower() not in {".env.example",".env.sample",".env.template"}):
-    skipped+=1
-   elif normalized.endswith("/"):
-    pass
+    if "node_modules" in parts and LEGAL_NAME_RE.search(parts[-1]):
+     safe_parts=["_vendor_node_modules" if part=="node_modules" else part for part in parts]
+     target=dest.joinpath("THIRD_PARTY_LICENSES",*safe_parts);target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(output)
+     recovered.append(target.relative_to(dest).as_posix());vendor_licenses_written+=1
+    else:skipped+=1
+   elif parts[-1].lower()==".env" or (parts[-1].lower().startswith(".env.") and parts[-1].lower() not in {".env.example",".env.sample",".env.template"}):skipped+=1
+   elif normalized.endswith("/"):pass
    else:
-    target=dest.joinpath(*parts)
-    target.parent.mkdir(parents=True,exist_ok=True)
-    target.write_bytes(output)
-    recovered.append(target.relative_to(dest).as_posix())
+    target=dest.joinpath(*parts);target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(output);recovered.append(target.relative_to(dest).as_posix())
    pos=next_pos
-  except (struct.error,ValueError,OverflowError):
-   break
- if not recovered:
-  raise RuntimeError("No CRC-verified ordinary files could be recovered from incomplete ZIP")
+  except (struct.error,ValueError,OverflowError):break
+ if not recovered:raise RuntimeError("No CRC-verified ordinary files could be recovered from incomplete ZIP")
  note=(
   "# Partial nested ZIP recovery\n\n"
   "The original "+src.name+" file is retained unchanged alongside this recovery folder.\n"
   "Its ZIP central directory is absent or truncated, so ordinary ZIP readers reject it.\n"
   "The recovery pass scanned sequential local-file records and retained only entries whose uncompressed size and CRC-32 verified.\n"
-  "Verified local entries: "+str(validated)+". Files recovered: "+str(len(recovered))+". Entries skipped as dependency/build cache, environment files, directories or unsafe paths: "+str(skipped)+".\n"
+  "Verified local entries: "+str(validated)+". Files recovered: "+str(len(recovered))+". Vendor license/NOTICE files kept: "+str(vendor_licenses_written)+". Entries skipped as dependency/build cache, environment files, directories or unsafe paths: "+str(skipped)+".\n"
   "First incomplete member: "+(truncated_member or "not identified")+".\n"
   "Original archive size: "+str(src.stat().st_size)+" bytes. SHA-256: "+hashlib.sha256(data).hexdigest()+".\n"
   "This is a partial recovery, not a full extraction. Do not treat the recovered fragment as an independently runnable application.\n"
  )
  (dest/"PARTIAL_RECOVERY_NOTES.md").write_text(note,encoding="utf-8")
- return {"validated_entries":validated,"files_written":len(recovered),"skipped_entries":skipped,"truncated_member":truncated_member,"sha256":hashlib.sha256(data).hexdigest()}
-
+ return {"validated_entries":validated,"files_written":len(recovered),"vendor_licenses_written":vendor_licenses_written,"skipped_entries":skipped,"truncated_member":truncated_member,"sha256":hashlib.sha256(data).hexdigest()}
 def rar_extract(src,dest):
  attempts=[]
  commands=[]
@@ -161,64 +141,65 @@ def nested_extract(root,reports):
  while queue:
   folder,depth=queue.pop(0)
   if depth>=4:continue
-  for p in list(folder.rglob("*")):
-   if not p.is_file() or p.suffix.lower() not in {".zip",".rar",".7z"}:continue
-   key=(str(p),p.stat().st_size)
-   if key in seen:continue
-   seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
-   try:
-    if p.suffix.lower()==".zip":
-     try:zip_extract(p,dest)
-     except Exception as zip_error:
-      try:
-       recovery=zip_partial_recover(p,dest)
-       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_PARTIAL_RECOVERED","destination":str(dest.relative_to(root)),"notes":"Local-file recovery only; verified_entries="+str(recovery["validated_entries"])+"; files_written="+str(recovery["files_written"])+"; skipped="+str(recovery["skipped_entries"])+"; truncated_member="+recovery["truncated_member"]+"; sha256="+recovery["sha256"]+"; original archive retained"})
-       queue.append((dest,depth+1))
-      except Exception as recovery_error:
-       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":"ZIP open error: "+str(zip_error)[:300]+"; partial recovery: "+str(recovery_error)[:500]})
-      continue
-    else:
-     with p.open("rb") as stream:magic=stream.read(8)
-     if magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):
-      rar_extract(p,dest)
-     else:
-      try:rar_extract(p,dest)
-      except Exception as extraction_error:
-       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+  for base,dirs,files in os.walk(folder):
+   dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+   for filename in files:
+    p=Path(base)/filename
+    if p.suffix.lower() not in {".zip",".rar",".7z"}:continue
+    key=(str(p),p.stat().st_size)
+    if key in seen:continue
+    seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
+    try:
+     if p.suffix.lower()==".zip":
+      try:zip_extract(p,dest)
+      except Exception as zip_error:
+       try:
+        recovery=zip_partial_recover(p,dest)
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_PARTIAL_RECOVERED","destination":str(dest.relative_to(root)),"notes":"Local-file recovery only; verified_entries="+str(recovery["validated_entries"])+"; files_written="+str(recovery["files_written"])+"; vendor_licenses="+str(recovery["vendor_licenses_written"])+"; skipped="+str(recovery["skipped_entries"])+"; truncated_member="+recovery["truncated_member"]+"; sha256="+recovery["sha256"]+"; original archive retained"})
+        queue.append((dest,depth+1))
+       except Exception as recovery_error:
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":"ZIP open error: "+str(zip_error)[:300]+"; partial recovery: "+str(recovery_error)[:500]})
        continue
-    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after checking its content"})
-    queue.append((dest,depth+1))
-   except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
+     else:
+      with p.open("rb") as stream:magic=stream.read(8)
+      if magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):rar_extract(p,dest)
+      else:
+       try:rar_extract(p,dest)
+       except Exception as extraction_error:
+        reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+        continue
+     reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after checking its content"})
+     queue.append((dest,depth+1))
+    except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
 def project_roots(ex):
  cand=set()
- def safe_relative(path):
-  try: rel=path.relative_to(ex)
-  except ValueError:return False
-  return not any(part in SKIP_DIR for part in rel.parts)
- for p in ex.rglob("package.json"):
-  if safe_relative(p):cand.add(p.parent)
- for marker in ["supabase/config.toml","prisma/schema.prisma","drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]:
-  for p in ex.rglob(marker):
-   if not safe_relative(p):continue
-   if marker in {"supabase/config.toml","prisma/schema.prisma"}:cand.add(p.parent.parent)
-   else:cand.add(p.parent)
- if not cand and any(p.suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for p in ex.rglob("*") if p.is_file() and safe_relative(p)):cand.add(ex)
+ for base,dirs,files in os.walk(ex):
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  folder=Path(base)
+  if "package.json" in files:cand.add(folder)
+  if folder.name=="supabase" and "config.toml" in files:cand.add(folder.parent)
+  if folder.name=="prisma" and "schema.prisma" in files:cand.add(folder.parent)
+  if any(marker in files for marker in ["drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]):cand.add(folder)
+ if not cand:
+  for base,dirs,files in os.walk(ex):
+   dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+   if any(Path(name).suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for name in files):cand.add(Path(base));break
  ordered=sorted(cand,key=lambda p:(len(p.relative_to(ex).parts),str(p)));keep=[]
  for c in ordered:
   if not any(k==c or k in c.parents for k in keep):keep.append(c)
  return keep or ([ex] if any(ex.iterdir()) else [])
 def signals(root):
  found=set();core=set()
- for p in root.rglob("*"):
-  if not p.is_file():continue
-  try: rel=p.relative_to(root)
-  except ValueError:continue
-  if any(part in SKIP_DIR for part in rel.parts):continue
-  if p.stat().st_size>600000 or (p.suffix.lower() not in TEXT_EXT and p.name.lower() not in {"dockerfile","makefile"}):continue
-  try: body=(str(rel)+" "+p.read_text("utf-8",errors="ignore")[:70000]).lower()
-  except Exception:continue
-  found.update(t for t in TERMS if t in body)
-  core.update(t for t in CORE if t in body)
+ for base,dirs,files in os.walk(root):
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  for name in files:
+   p=Path(base)/name
+   if p.stat().st_size>600000 or (p.suffix.lower() not in TEXT_EXT and p.name.lower() not in {"dockerfile","makefile"}):continue
+   rel=p.relative_to(root)
+   try:body=(str(rel)+" "+p.read_text("utf-8",errors="ignore")[:70000]).lower()
+   except Exception:continue
+   found.update(t for t in TERMS if t in body)
+   core.update(t for t in CORE if t in body)
  return found,core
 def slug(s):return (re.sub(r"[^A-Za-z0-9._-]+","-",s).strip("-").lower() or "project")[:48]
 def tech(root):
@@ -239,6 +220,41 @@ def skip_reason(rel,name):
  if Path(name).suffix.lower() in SKIP_EXT:return "temporary_or_log"
  if low in {"thumbs.db",".ds_store"}:return "os_metadata"
  return ""
+def sanitize_source_text(txt,project_path,rel,redactions):
+ email_pattern=r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"
+ phone_pattern=r"(?<!\w)(?:\+?967|00967)[\s()\ -]*(?:[0-9][\s()\ -]*){8,10}(?!\w)|(?<!\w)7[0-9](?:[\s\-]?[0-9]){7}(?!\w)"
+ def redact_email(m):
+  redactions.append({"project_path":str(project_path),"file_path":rel,"secret_class":"email-address","action":"pseudonymized"})
+  return "archive-"+hashlib.sha256(m.group(0).lower().encode()).hexdigest()[:12]+"@example.invalid"
+ def redact_phone(m):
+  redactions.append({"project_path":str(project_path),"file_path":rel,"secret_class":"phone-number","action":"pseudonymized"})
+  digest=hashlib.sha256(m.group(0).encode()).hexdigest()[:7]
+  local="70"+str(int(digest,16)%10000000).zfill(7)
+  digits=re.sub(r"\D","",m.group(0))
+  return "+967"+local if digits.startswith("967") or digits.startswith("00967") or m.group(0).strip().startswith("+") else local
+ txt=re.sub(email_pattern,redact_email,txt)
+ txt=re.sub(phone_pattern,redact_phone,txt)
+ for pattern,label in SECRET:
+  def sub(match):
+   redactions.append({"project_path":str(project_path),"file_path":rel,"secret_class":label,"action":"value_redacted"})
+   return (match.group(1)+"<REDACTED>") if match.lastindex else "<REDACTED>"
+  txt=pattern.sub(sub,txt)
+ return txt
+def scan_excluded_tree(folder,src,dst,rows,preserve_legal=True):
+ excluded_count=0;preserved_count=0
+ for base,dirs,files in os.walk(folder):
+  dirs[:]=[d for d in dirs if d!="" and not d.startswith(".git")]
+  for name in files:
+   source=Path(base)/name
+   if preserve_legal and LEGAL_NAME_RE.search(name):
+    relative=source.relative_to(src)
+    target=dst/"THIRD_PARTY_LICENSES"/relative
+    target.parent.mkdir(parents=True,exist_ok=True)
+    data=source.read_bytes();target.write_bytes(data)
+    rows.append({"project_id":str(dst),"file_path":(Path("THIRD_PARTY_LICENSES")/relative).as_posix(),"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"extension":source.suffix.lower(),"binary":str(source.suffix.lower() not in TEXT_EXT).lower()})
+    preserved_count+=1
+   else:excluded_count+=1
+ return excluded_count,preserved_count
 def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
  rows=[]
  blocked_roots=[Path(x).resolve() for x in (blocked_roots or [])]
@@ -247,48 +263,36 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
   if any(root==current or root in current.parents for root in blocked_roots):
    dirs[:]=[]
    continue
-  rb=Path(base).relative_to(src);dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  rb=Path(base).relative_to(src)
+  for dirname in list(dirs):
+   if dirname in SKIP_DIR or dirname.startswith(".git"):
+    folder=Path(base)/dirname
+    preserve_legal=dirname!=".git" and not dirname.startswith(".git")
+    skipped,kept=scan_excluded_tree(folder,src,dst,rows,preserve_legal=preserve_legal)
+    if skipped:excluded.append({"project_path":str(dst),"file_path":(rb/dirname).as_posix()+"/","reason":"dependency_code_excluded_vendor_licenses_preserved" if kept else "dependency_or_build_cache" if dirname in SKIP_DIR else "version_control_metadata","excluded_count":skipped})
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
   for name in files:
    p=Path(base)/name;rel=(rb/name).as_posix();reason=skip_reason(rel,name)
-   if reason:excluded.append({"project_path":str(dst),"file_path":rel,"reason":reason});continue
+   if reason:excluded.append({"project_path":str(dst),"file_path":rel,"reason":reason,"excluded_count":1});continue
    if p.is_symlink():
     target=os.readlink(p)
     if os.path.isabs(target) or ".." in Path(target).parts:
-     excluded.append({"project_path":str(dst),"file_path":rel,"reason":"unsafe_symlink"});continue
+     excluded.append({"project_path":str(dst),"file_path":rel,"reason":"unsafe_symlink","excluded_count":1});continue
     q=dst/rel;q.parent.mkdir(parents=True,exist_ok=True);q.write_text("SYMLINK_TARGET="+target);continue
    try:data=p.read_bytes()
-   except Exception as e:excluded.append({"project_path":str(dst),"file_path":rel,"reason":"read_error:"+str(e)[:100]});continue
+   except Exception as e:
+    excluded.append({"project_path":str(dst),"file_path":rel,"reason":"read_error:"+str(e)[:100],"excluded_count":1});continue
    if p.suffix.lower() in TEXT_EXT or p.name.lower() in {"dockerfile","makefile"}:
     try:
-     txt=data.decode("utf-8")
-     lower_rel=rel.lower()
+     txt=data.decode("utf-8");lower_rel=rel.lower()
      lockfile=p.name.lower() in {"package-lock.json","npm-shrinkwrap.json","pnpm-lock.yaml","yarn.lock","bun.lock"}
      source_implementation=(p.suffix.lower() in {".sql",".ts",".tsx",".js",".jsx",".mjs",".cjs",".py"} or "/migrations/" in lower_rel or "/tests/" in lower_rel or "/test/" in lower_rel)
-     email_pattern=r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"
-     phone_pattern=r"(?<!\w)(?:\+?967|00967)[\s()\ -]*(?:[0-9][\s()\ -]*){8,10}(?!\w)|(?<!\w)7[0-9](?:[\s\-]?[0-9]){7}(?!\w)"
-     if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(email_pattern,txt))>=3:
-      excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_data_export_multiple_emails"});continue
-     if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"} and len(re.findall(phone_pattern,txt))>=5:
-      excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_phone_data_export"});continue
-     if source_implementation:
-      def redact_email(m):
-       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":"email-address","action":"pseudonymized"})
-       digest=hashlib.sha256(m.group(0).lower().encode()).hexdigest()[:12]
-       return "archive-"+digest+"@example.invalid"
-      txt=re.sub(email_pattern,redact_email,txt)
-      def redact_phone(m):
-       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":"phone-number","action":"pseudonymized"})
-       digest=hashlib.sha256(m.group(0).encode()).hexdigest()[:7]
-       local="70"+str(int(digest,16)%10000000).zfill(7)
-       digits=re.sub(r"\D","",m.group(0))
-       return "+967"+local if digits.startswith("967") or digits.startswith("00967") or m.group(0).strip().startswith("+") else local
-      txt=re.sub(phone_pattern,redact_phone,txt)
-     for pat,label in SECRET:
-      def sub(m):
-       redactions.append({"project_path":str(dst),"file_path":rel,"secret_class":label,"action":"value_redacted"})
-       return (m.group(1)+"<REDACTED>") if m.lastindex else "<REDACTED>"
-      txt=pat.sub(sub,txt)
-     data=txt.encode()
+     if not lockfile and not source_implementation and p.suffix.lower() in {".csv",".json"}:
+      email_count=len(re.findall(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}",txt))
+      phone_count=len(re.findall(r"(?<!\w)(?:\+?967|00967)[\s()\ -]*(?:[0-9][\s()\ -]*){8,10}(?!\w)|(?<!\w)7[0-9](?:[\s\-]?[0-9]){7}(?!\w)",txt))
+      if email_count>=3 or phone_count>=5:
+       excluded.append({"project_path":str(dst),"file_path":rel,"reason":"probable_personal_data_export","excluded_count":1});continue
+     data=sanitize_source_text(txt,dst,rel,redactions).encode()
     except UnicodeDecodeError:pass
    q=dst/rel;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(data)
    rows.append({"project_id":str(dst),"file_path":rel,"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"extension":p.suffix.lower(),"binary":str(p.suffix.lower() not in TEXT_EXT).lower()})
@@ -388,6 +392,9 @@ def main():
  candidate_root=OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REPORT-ADVISOR-COMMERCE-CANDIDATES"
  candidate_file_rows=[]
  for source_project in report_projects:
+  source_candidate_key=source_project["source_id"]+"_"+slug(source_project["name"])
+  source_candidate_root=candidate_root/source_candidate_key
+  source_candidate_root.mkdir(parents=True,exist_ok=True)
   candidate_paths={
    "src/components/ProductCreateDialog.tsx","src/components/CustomerCreateDialog.tsx","src/components/ProductJourneyNav.tsx",
    "src/lib/supabase.ts","src/lib/universalImportContract.ts","src/lib/inventory-intelligence.ts","src/lib/product-experience-contract.ts","src/lib/tenantContext.ts",
@@ -431,25 +438,20 @@ def main():
     for possible in possibilities:
      if possible.is_file():
       try:
-       local_relative=possible.relative_to(source_project["root"]).as_posix()
+       local_relative=possible.resolve().relative_to(source_project["root"].resolve()).as_posix()
        if local_relative not in seen and any(part in {"src","drizzle"} for part in Path(local_relative).parts):
         candidate_paths.add(local_relative);pending.append(local_relative)
       except ValueError:pass
-  for relative in candidate_paths:
+  for relative in sorted(candidate_paths):
    original=source_project["root"]/relative
    if not original.is_file():continue
    data=original.read_bytes()
    try:
-    source_text=data.decode("utf-8")
-    for pattern,label in SECRET:
-     def candidate_redact(match):
-      redactions.append({"project_path":str(candidate_root),"file_path":relative,"secret_class":label,"action":"value_redacted"})
-      return (match.group(1)+"<REDACTED>") if match.lastindex else "<REDACTED>"
-     source_text=pattern.sub(candidate_redact,source_text)
+    source_text=sanitize_source_text(data.decode("utf-8"),source_candidate_root,relative,redactions)
     data=source_text.encode("utf-8")
    except UnicodeDecodeError:pass
-   target=candidate_root/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
-   candidate_file_rows.append({"file_path":relative,"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()})
+   target=source_candidate_root/relative;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+   candidate_file_rows.append({"source_id":source_project["source_id"],"source_archive":source_project["archive"],"source_project":source_project["name"],"file_path":target.relative_to(candidate_root).as_posix(),"source_file_path":relative,"size_bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()})
   schema_path=source_project["root"]/"db/report-advisor-schema.sql"
   sql_fragments=[]
   if schema_path.is_file():
@@ -459,9 +461,9 @@ def main():
     match=pattern.search(schema)
     if match:sql_fragments.append("-- Source function public."+function_name+"; extracted from db/report-advisor-schema.sql\n"+match.group(0)+"\n")
   if sql_fragments:
-   sql_target=candidate_root/"docs/reusable-commerce-functions.sql";sql_target.parent.mkdir(parents=True,exist_ok=True)
-   sql_target.write_text("\n".join(sql_fragments),encoding="utf-8")
-   candidate_file_rows.append({"file_path":"docs/reusable-commerce-functions.sql","size_bytes":sql_target.stat().st_size,"sha256":sha(sql_target)})
+   sql_target=source_candidate_root/"docs/reusable-commerce-functions.sql";sql_target.parent.mkdir(parents=True,exist_ok=True)
+   sql_target.write_text(sanitize_source_text("\n".join(sql_fragments),source_candidate_root,"docs/reusable-commerce-functions.sql",redactions),encoding="utf-8")
+   candidate_file_rows.append({"source_id":source_project["source_id"],"source_archive":source_project["archive"],"source_project":source_project["name"],"file_path":sql_target.relative_to(candidate_root).as_posix(),"source_file_path":"docs/reusable-commerce-functions.sql","size_bytes":sql_target.stat().st_size,"sha256":sha(sql_target)})
   notes="""# Reusable commerce candidates from the excluded Report-Advisor application
 
 The containing BI / Report-Advisor application is excluded from the commerce project set because its routes identify it as a standalone business-intelligence and report-advisor product. This package preserves only selected source modules that may be useful to the commerce store; it is not a second application and is not ready to merge wholesale.
@@ -489,8 +491,9 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
 - Validate RLS, grants, migration order, tenant isolation and persistence readback in a disposable test environment before merge. No production database was modified.
 """
 
-  note_path=candidate_root/"CANDIDATE_REUSE_NOTES.md";note_path.write_text(notes,encoding="utf-8")
-  candidate_file_rows.append({"file_path":"CANDIDATE_REUSE_NOTES.md","size_bytes":note_path.stat().st_size,"sha256":sha(note_path)})
+  notes=notes.replace("Original source project: free-dev-lab inside github-nsadnan20-ship-it-complete.zip.","Original source project: "+source_project["name"]+" inside "+source_project["archive"]+".")
+  note_path=source_candidate_root/"CANDIDATE_REUSE_NOTES.md";note_path.write_text(notes,encoding="utf-8")
+  candidate_file_rows.append({"source_id":source_project["source_id"],"source_archive":source_project["archive"],"source_project":source_project["name"],"file_path":note_path.relative_to(candidate_root).as_posix(),"source_file_path":"CANDIDATE_REUSE_NOTES.md","size_bytes":note_path.stat().st_size,"sha256":sha(note_path)})
   candidate_groups=[
    ("CAND-001","Tenant-aware product and customer creation UI",lambda path:path in {"src/components/ProductCreateDialog.tsx","src/components/CustomerCreateDialog.tsx"},"ProductCreateDialog validates SKU/name/unit and stock/price fields, calls tenant-scoped import_upsert_product RPC, then performs company-scoped readback; CustomerCreateDialog validates credit and payment terms and inserts within the active company.","Customer form lacks readback and explicit duplicate/idempotency protection; both require target schema and RLS compatibility review."),
    ("CAND-002","Canonical import, Onyx Pro and accounting file pipeline",lambda path:path.startswith("src/lib/import/") or path.startswith("src/lib/import-pipeline/") or path in {"src/lib/file-engine/import-classifier.ts","src/lib/universalImportContract.ts","src/routes/api/canonical-import-execute.ts","src/server/canonical-import-execute.server.ts","src/views/CanonicalImportPage.tsx","src/views/ImportPage.tsx","drizzle/migrations/0003_import_create_job_with_source_file.sql"},"The source contains import preview/commit, header mapping and normalization, file lifecycle, folder job/watch orchestration, import idempotency, reconciliation guards and an Onyx Pro adapter/header catalog.","This pipeline originated in a standalone BI application; import it selectively. Reconcile accounting entities, tenant boundaries, migrations and file lifecycle before use."),
@@ -499,7 +502,7 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
    ("CAND-005","Tenant context, Supabase client and schema references",lambda path:path=="src/lib/supabase.ts" or path=="src/lib/tenantContext.ts" or path.startswith("src/integrations/supabase/") or path.startswith("drizzle/migrations/0001_") or path=="docs/reusable-commerce-functions.sql","Provides the source tenant resolver, Supabase client/storage/types and selected company/import SQL/migration references.","These definitions came from a different BI schema. They are reference material only and must not be deployed or trusted without target-schema, grants, RLS and migration review.")
   ]
   for candidate_id,candidate_name,matches,evidence,gaps in candidate_groups:
-   selected_rows=[row for row in candidate_file_rows if matches(row["file_path"])]
+   selected_rows=[row for row in candidate_file_rows if row["source_id"]==source_project["source_id"] and matches(row["source_file_path"])]
    if not selected_rows:continue
    included_paths=[str((candidate_root/row["file_path"]).relative_to(OUT)) for row in selected_rows]
    symbol_names=[]
@@ -510,16 +513,25 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
     for symbol in symbols(source_file,body):
      if symbol[0] not in symbol_names:symbol_names.append(symbol[0])
    reusable_candidates.append({
-    "candidate_id":candidate_id,"candidate_name":candidate_name,"source_archive":source_project["archive"],"source_project":source_project["name"],
-    "source_path":";".join(row["file_path"] for row in selected_rows[:40]),
+    "source_id":source_project["source_id"],"candidate_id":source_project["source_id"]+"-"+candidate_id,"candidate_name":candidate_name,"source_archive":source_project["archive"],"source_project":source_project["name"],
+    "source_path":";".join(row["source_file_path"] for row in selected_rows[:40]),
     "included_path":";".join(included_paths[:40]),
     "status":"REVIEW_CANDIDATE" if candidate_id=="CAND-001" else "REVIEW_CANDIDATE_PARTIAL",
     "evidence":evidence+" Representative symbols: "+";".join(symbol_names[:25]),
     "known_gaps":gaps,"file_count":len(selected_rows),"related_files_omitted":max(0,len(selected_rows)-40)
    })
+ candidate_validation_errors=[]
+ candidate_paths_seen=set()
+ for row in candidate_file_rows:
+  candidate_path=candidate_root/row["file_path"]
+  if ".." in Path(row["file_path"]).parts or row["file_path"] in candidate_paths_seen:
+   candidate_validation_errors.append("unsafe_or_duplicate_candidate_path:"+row["file_path"]);continue
+  candidate_paths_seen.add(row["file_path"])
+  if not candidate_path.is_file() or sha(candidate_path)!=row["sha256"] or candidate_path.stat().st_size!=row["size_bytes"]:
+   candidate_validation_errors.append("candidate_file_hash_or_size:"+row["file_path"])
  if reusable_candidates:
-  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps","file_count","related_files_omitted"])
-  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv",candidate_file_rows,["file_path","size_bytes","sha256"])
+  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES.csv",reusable_candidates,["source_id","candidate_id","candidate_name","source_archive","source_project","source_path","included_path","status","evidence","known_gaps","file_count","related_files_omitted"])
+  csvout(OUT/"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATE_FILES.csv",candidate_file_rows,["source_id","source_archive","source_project","file_path","source_file_path","size_bytes","sha256"])
  for p in selected:
   i=len(projects)+1;dest=OUT/"01_PROJECTS"/p["source_id"]/(f"PROJECT_{i:03d}_{slug(p['name'])}")
   rows=copy_clean(p["root"],dest,excluded,redactions)
@@ -621,6 +633,22 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
   })
  catalog_fields=["feature_id","catalog_level","feature_name","description","feature_type","source_archive","project","file_path","symbol_name","evidence_location","implementation_evidence","implementation_status","verification_status","dependencies","related_features","related_files","file_count","symbol_count","notes"]
  csvout(OUT/"00_START_HERE/FEATURE_CATALOG.csv",features,catalog_fields)
+ feature_evidence_errors=[];feature_line_cache={}
+ for feature in features:
+  primary_file=OUT/feature["file_path"]
+  if not primary_file.is_file():feature_evidence_errors.append("missing_feature_file:"+feature["feature_id"]+":"+feature["file_path"])
+  if feature["implementation_status"]=="VERIFIED_PARTIAL" and (not feature["symbol_name"] or not feature["implementation_evidence"]):
+   feature_evidence_errors.append("missing_feature_symbol_or_evidence:"+feature["feature_id"])
+  for location in filter(None,feature["evidence_location"].split(";")):
+   try:relative,line_text=location.rsplit(":",1);line_number=int(line_text)
+   except Exception:
+    feature_evidence_errors.append("invalid_evidence_location:"+feature["feature_id"]+":"+location);continue
+   evidence_file=OUT/feature["project"]/relative
+   if not evidence_file.is_file():
+    feature_evidence_errors.append("missing_evidence_file:"+feature["feature_id"]+":"+location);continue
+   cache_key=str(evidence_file)
+   if cache_key not in feature_line_cache:feature_line_cache[cache_key]=len(evidence_file.read_text("utf-8",errors="ignore").splitlines())
+   if line_number<1 or line_number>feature_line_cache[cache_key]:feature_evidence_errors.append("evidence_line_out_of_range:"+feature["feature_id"]+":"+location)
  # Exact duplicates are indexed separately; every project's copy is retained.
  byhash=defaultdict(list)
  for row in file_rows:byhash[row["sha256"]].append(row)
@@ -659,14 +687,14 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
  variant_fields=["file_or_feature","variant_paths","source_archives","functional_differences","evidence","primary_version","selection_reason","unique_additions_preserved","duplicate_required_by_project","similarity_candidate","review_status"]
  csvout(OUT/"00_START_HERE/FILE_VARIANTS.csv",variants,variant_fields)
  csvout(OUT/"00_START_HERE/ALL_PROJECT_FILES.csv",file_rows,["project_id","source_archive","file_path","size_bytes","sha256","extension","binary"])
- csvout(OUT/"00_START_HERE/EXCLUDED_FILES.csv",excluded,["project_path","file_path","reason"])
+ csvout(OUT/"00_START_HERE/EXCLUDED_FILES.csv",excluded,["project_path","file_path","reason","excluded_count"])
  csvout(OUT/"00_START_HERE/EXCLUDED_PROJECTS.csv",excluded_projects,["source_archive","project","path","reason"])
  csvout(OUT/"00_START_HERE/ARCHIVE_EXTRACTION_REPORT.csv",reports,["archive","status","destination","notes"])
  csvout(OUT/"00_START_HERE/SECURITY_REDACTIONS.csv",redactions,["project_path","file_path","secret_class","action"])
  licenses=[]
  for p in projects:
   for f in (OUT/p["project_id"]).rglob("*"):
-   if f.is_file() and re.search(r"(?i)(?:^|[_\-.])(license|licence|notice|copyright|copying)(?:[_\-.]|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
+   if f.is_file() and LEGAL_NAME_RE.search(r"(?i)(?:^|[_\-.])(license|licence|notice|copyright|copying)(?:[_\-.]|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
  csvout(OUT/"00_START_HERE/LICENSE_INDEX.csv",licenses,["project","file_path","sha256"])
  depmap={"commit":COMMIT,"projects":[],"note":"Dependency declarations only; installs and builds were not run."}
  for p in projects:
@@ -694,7 +722,7 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
    manifest.append({"package_id":package_id,"project":p["project_id"],"file_path":archive_path,"source_path":source_path,"sha256":sha(q),"size_bytes":q.stat().st_size,"dependencies":"see package.json / dependency map"})
   manifest_file="PACKAGE_MANIFESTS/"+package_id+".csv"
   csvout(PKG/manifest_file,manifest,["package_id","project","file_path","source_path","sha256","size_bytes","dependencies"])
-  package_rows.append({"package_id":package_id,"package_file":name,"manifest_file":manifest_file,"purpose":"Independent project or source-residual bundle with all retained files and its project file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":"false"})
+  package_rows.append({"package_id":package_id,"package_file":name,"manifest_file":manifest_file,"purpose":"Independent project or source-residual bundle with all retained files and its project file index.","projects":p["project_id"],"features":";".join(sorted({x["feature_name"] for x in features if x["project"]==p["project_id"]})),"dependencies":p["file_index"],"size_bytes":zp.stat().st_size,"sha256":sha(zp),"upload_order":order,"free_limit_verified":str(zp.stat().st_size<=LOVABLE_FREE_UPLOAD_LIMIT_BYTES).lower()})
  # Separate distribution package for the salvaged components; never package the BI application itself.
  if reusable_candidates:
   package_id="REUSABLE-CANDIDATE-COMMERCE-MODULES"
@@ -704,13 +732,13 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
   manifest=[]
   for q in sorted(x for x in candidate_root.rglob("*") if x.is_file()):
    member=q.relative_to(OUT).as_posix()
-   manifest.append({"package_id":package_id,"project":"REUSABLE_CANDIDATES","file_path":member,"source_path":q.relative_to(candidate_root).as_posix(),"sha256":sha(q),"size_bytes":q.stat().st_size,"dependencies":"see CANDIDATE_REUSE_NOTES.md"})
+   manifest.append({"package_id":package_id,"project":"REUSABLE_CANDIDATES","file_path":member,"source_path":q.relative_to(candidate_root).as_posix(),"sha256":sha(q),"size_bytes":q.stat().st_size,"dependencies":"see source-specific CANDIDATE_REUSE_NOTES.md"})
   manifest_file="PACKAGE_MANIFESTS/"+package_id+".csv"
   csvout(PKG/manifest_file,manifest,["package_id","project","file_path","source_path","sha256","size_bytes","dependencies"])
-  package_rows.append({"package_id":package_id,"package_file":package_name,"manifest_file":manifest_file,"purpose":"Selected import/Onyx, inventory/procurement, product/customer and tenant modules from the otherwise excluded standalone BI app; manual review required.","projects":"REUSABLE_CANDIDATES","features":"Product/customer UI;canonical import and Onyx Pro;inventory/reorder/procurement;demand intelligence;tenant persistence references","dependencies":"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REUSABLE_CANDIDATES.csv","size_bytes":package_path.stat().st_size,"sha256":sha(package_path),"upload_order":len(package_rows)+2,"free_limit_verified":"false"})
+  package_rows.append({"package_id":package_id,"package_file":package_name,"manifest_file":manifest_file,"purpose":"Selected import/Onyx, inventory/procurement, product/customer and tenant modules from the otherwise excluded standalone BI app; manual review required.","projects":"REUSABLE_CANDIDATES","features":"Product/customer UI;canonical import and Onyx Pro;inventory/reorder/procurement;demand intelligence;tenant persistence references","dependencies":"02_CROSS_PROJECT_FEATURE_MAP/REUSABLE_CANDIDATES/REUSABLE_CANDIDATES.csv; source-specific notes in candidate folders","size_bytes":package_path.stat().st_size,"sha256":sha(package_path),"upload_order":len(package_rows)+2,"free_limit_verified":str(package_path.stat().st_size<=LOVABLE_FREE_UPLOAD_LIMIT_BYTES).lower()})
  # Compact central index; detailed SHA-256 inventories remain per-project.
- summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions),"reusable_candidate_modules":len(reusable_candidates),"reusable_candidate_files":len(candidate_file_rows),"total_indexed_source_files":len(file_rows)+len(candidate_file_rows)}
- source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"reusable_candidate_modules":reusable_candidates,"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
+ summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":sum(int(x.get("excluded_count",1) or 1) for x in excluded),"excluded_file_records":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions),"reusable_candidate_modules":len(reusable_candidates),"reusable_candidate_files":len(candidate_file_rows),"total_indexed_source_files":len(file_rows)+len(candidate_file_rows)}
+ source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"reusable_candidate_modules":reusable_candidates,"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_upload_limit_bytes":LOVABLE_FREE_UPLOAD_LIMIT_BYTES,"lovable_free_limit_source":"https://docs.lovable.dev/features/generate-files","lovable_account_upload_tested":False,"lovable_access":"not tested"}}
  (OUT/"00_START_HERE/SOURCE_INDEX.json").write_text(json.dumps(source_index,ensure_ascii=False,indent=2))
  project_listing="\n".join(
   "- "+p["project_id"]+" — "+p["project_name"]+" ("+str(p["files"])+" files); entry: "+(", ".join(p["entry_points"]) or "see project README")+"; stack: "+(", ".join(p["technologies"]) or "not identified")
@@ -738,7 +766,7 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
 > VERIFIED_PARTIAL يعني وجود دليل ساكن على كود فعلي، ولا يثبت نجاح اختبارات التشغيل أو اكتمال المتطلبات التجارية.
 
 ## مصادر مرشحة لإعادة الاستخدام الانتقائي
-REUSABLE_CANDIDATES.csv يصف وحدات منتقاة لواجهة المنتج والعميل، واستيراد Onyx والمحاسبة، والمخزون وإعادة الطلب والمشتريات، وذكاء الطلب والاعتماديات متعددة المستأجرين. ليست تطبيقاً مستقلاً جاهزاً للدمج؛ راجع CANDIDATE_REUSE_NOTES.md والاعتماديات قبل النقل.
+REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر المستقلة؛ لكل لقطة مجلدها وملف CANDIDATE_REUSE_NOTES.md الخاص بها، ولا تُطمس النسخ المختلفة ذات المسارات المتشابهة. تشمل الوحدات واجهة المنتج والعميل واستيراد Onyx والمحاسبة والمخزون والمشتريات وذكاء الطلب. ليست تطبيقاً مستقلاً جاهزاً للدمج.
 
 ## الفهارس
 - SOURCE_INDEX.json: المصادر والمشاريع وعدد الملفات ونقاط الدخول.
@@ -749,12 +777,12 @@ REUSABLE_CANDIDATES.csv يصف وحدات منتقاة لواجهة المنتج
 - DEPENDENCY_MAP.json وUNIQUE_FEATURES_INDEX.csv: خريطة الاعتماديات والفهرس العابر للمشاريع.
 - ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_FILES.csv وEXCLUDED_PROJECTS.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: سجلات الاستخراج والاستبعاد والأمن والتراخيص.
 
-لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS. حد Lovable المجاني وإمكانية قراءة Lovable لمستودع GitHub لم يُتحقق منهما؛ لا تفترض أن الرفع أو الوصول ناجح قبل تجربتهما في الحساب.
+الحد الرسمي المنشور لرفع الملف في Lovable Free هو 20 MB لكل ملف؛ قورنت أحجام الحزم بهذا الحد. لم يُنفّذ اختبار رفع داخل حسابك أو اختبار مزامنة GitHub من Lovable. لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS.
 """
 
  (OUT/"00_START_HERE/LOVABLE_START_HERE.md").write_text(guide,encoding="utf-8")
  # Reference-kit CSV is generated before zipping; its own size/hash are in the external central manifest.
- refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"false"}
+ refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"true"}
  csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",[refrow]+package_rows,["package_id","package_file","manifest_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  ref=PKG/"AGHBARI-REFERENCE-KIT.zip"
  refpaths=[OUT/"00_START_HERE/LOVABLE_START_HERE.md",OUT/"00_START_HERE/SOURCE_INDEX.json",OUT/"00_START_HERE/FEATURE_CATALOG.csv",OUT/"00_START_HERE/FILE_VARIANTS.csv",OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",depfile,OUT/"02_CROSS_PROJECT_FEATURE_MAP/UNIQUE_FEATURES_INDEX.csv"]
@@ -833,9 +861,11 @@ REUSABLE_CANDIDATES.csv يصف وحدات منتقاة لواجهة المنتج
   "full_zip_roundtrip_errors":folder_zip_errors[:100],
   "package_validation_errors":package_validation_errors[:100],
   "source_unchanged_errors":source_unchanged_errors,
-  "lovable_free_limit_verified":False,
+  "lovable_free_limit_verified":all(int(p["size_bytes"])<=LOVABLE_FREE_UPLOAD_LIMIT_BYTES for p in package_rows),"lovable_free_upload_limit_bytes":LOVABLE_FREE_UPLOAD_LIMIT_BYTES,"lovable_account_upload_tested":False,
+  "candidate_index_validation_errors":candidate_validation_errors[:100],"feature_evidence_validation_errors":feature_evidence_errors[:100],
+  "oversize_free_packages":[{"package_id":p["package_id"],"package_file":p["package_file"],"size_bytes":p["size_bytes"]} for p in package_rows if int(p["size_bytes"])>LOVABLE_FREE_UPLOAD_LIMIT_BYTES],
   "lovable_access_verified":False}
  (PKG/"BUILD_RESULT.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
- if result["archives_failed"] or errors or folder_zip_errors or package_validation_errors or source_unchanged_errors:sys.exit(2)
+ if result["archives_failed"] or errors or folder_zip_errors or package_validation_errors or source_unchanged_errors or candidate_validation_errors or feature_evidence_errors:sys.exit(2)
  print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()

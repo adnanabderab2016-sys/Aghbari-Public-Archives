@@ -46,6 +46,7 @@ jobs:
             AGHBARI-COMMERCE-LOVABLE-PACKAGES/
           if-no-files-found: warn
           compression-level: 0
+          include-hidden-files: true
           retention-days: 30
       - name: Commit generated library to repository root
         if: success()
