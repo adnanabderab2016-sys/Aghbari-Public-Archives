@@ -694,7 +694,7 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
  licenses=[]
  for p in projects:
   for f in (OUT/p["project_id"]).rglob("*"):
-   if f.is_file() and LEGAL_NAME_RE.search(r"(?i)(?:^|[_\-.])(license|licence|notice|copyright|copying)(?:[_\-.]|$)",f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
+   if f.is_file() and LEGAL_NAME_RE.search(f.name):licenses.append({"project":p["project_id"],"file_path":f.relative_to(OUT).as_posix(),"sha256":sha(f)})
  csvout(OUT/"00_START_HERE/LICENSE_INDEX.csv",licenses,["project","file_path","sha256"])
  depmap={"commit":COMMIT,"projects":[],"note":"Dependency declarations only; installs and builds were not run."}
  for p in projects:
