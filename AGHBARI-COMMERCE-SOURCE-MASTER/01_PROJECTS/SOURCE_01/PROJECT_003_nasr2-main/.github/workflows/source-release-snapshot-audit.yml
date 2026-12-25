@@ -1,0 +1,36 @@
+name: Published commerce source-release snapshot audit
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/source-release-snapshot-audit.yml"
+      - "scripts/reconcile-source-release-snapshots.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-source-release-snapshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout active Nasr1 target
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Verify release snapshots without executing their contents
+        id: audit
+        continue-on-error: true
+        run: python3 scripts/reconcile-source-release-snapshots.py
+      - name: Upload release ZIP and member evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nasr1-source-release-snapshot-audit
+          path: artifacts/source-release-snapshot-audit/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Fail if any snapshot could not be verified
+        if: steps.audit.outcome == 'failure'
+        run: exit 1

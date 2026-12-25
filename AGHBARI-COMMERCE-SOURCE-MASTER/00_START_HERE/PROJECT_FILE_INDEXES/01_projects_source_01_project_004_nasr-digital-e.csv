@@ -8,7 +8,7 @@
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,eslint.config.js,1263,84c88cc0f86e9747f7b73807c8c1e8409267eed47b5168a9e91ad5a177b37304,.js,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.prettierignore,92,52c7c767ff0615eec4eb64cc71265877f7f423eb597d665b5e439f337c661a5a,,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,bun.lock,193974,881f8efb6270a5d7a0b7ec42b80d540d7ad5464ef65669d0d7aa79fd4e671e74,.lock,true
-01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,roadmap.md,1161,57ed40dd1198ad6c30d36300fb44aaaad718ed1aa0eb86dd3617c75cede03288,.md,false
+01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,roadmap.md,1178,bcfa4139e6bc5b76c5b3e27c13b33a365acadd733560dedd174bd1e4c02609c9,.md,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,vite.config.ts,1049,aef3c0f6d98411a49c150a6eb3dc62e7ad06a37cc9bfb36311e12972c0fe181c,.ts,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.prettierrc,90,1ed88d3b99eced8dc3b6f58f26645466dd1ceaca6c5a9b818531c941ac28e55b,,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,drizzle.config.ts,248,10e87c658f3810ce803fedcb886c96222207dac3bcb394166572d90fe23da4c4,.ts,false
@@ -65,7 +65,7 @@
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,public/e2e/fixtures/finance-reconciliation-retry.html,704,fdca9bf428a5d16a7b1269314789372a7f85f2ff7189bb237e2880a077b2415a,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,public/e2e/fixtures/admin-access-matrix.html,687,0ea7e8f2bc4a928556984a7efd99be6a845c224897b4cbcb33c1ed6d25086b47,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/captured.css,2747972,8c3d3d3ecddb4ccbf027e3c49487d28ad21a376974d12293f45ecf89fc006cfd,.css,false
-01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/clone.marked.html,294013,0f64e1e3b38a23b831ceee6977f10413cea52afbebf07d2459198e50e9f67e7f,.html,false
+01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/clone.marked.html,293933,4b0fd2d4fa389b98dc3613a3ffd1c8f70473a3ee8568ed11fd9cac6eac02d6ed,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/capture.json,2224447,7b0d94ddadbf8b123ea31def48c1b4e48551504ed697b5254e62240315569b6a,.json,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/reference.png,527423,46d8028a0b27c9a7d35e06b6a8ae7b0135cccca21d638aecb815cc8363c19f15,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/repaired-phone-returned.png,48632,c943654e1e3f51e83141e75fe3b2f6309917dd182b32e98dd61473e34d3b759b,.png,true
@@ -96,7 +96,7 @@
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-products-panel.html,13087,6ffbf7e6ff94081eb2c7df5b73b5164bfea4c1f9c920252fbc8e6b818a67f0a9,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/repaired-phone-bottom.png,48466,5257e81e3b40b5366e29bb36a48810f901557b9d5f34894dcc16691417abcd95,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-developers.png,178273,ffe7e70d74099f0d03700889e2b268a51e04f58279827e38ddde4e65583c8428,.png,true
-01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-code-cli-panel.html,9584,16ee707579a83959ef95791d04fa8f69dfa85d6b1cc1d4b1999fedd02ac4bad9,.html,false
+01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-code-cli-panel.html,9579,35baf6c7042027c43741066116d8fcbb3b86fcb28f7b48e30d6e492ae23fe7cb,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/repaired-phone-code-https.png,51283,d318eb4e32f4ed01d0129eb12818a0fdf541c05fff8927e4256f2b48027c4314,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-branch-open-panel.html,2317,130f166902350342322c131b3f61bf665d335f45b3356fdccb938e88c60d7895,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-phone-console.json,2,4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945,.json,false
@@ -111,7 +111,7 @@
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-phone-bottom.png,48779,f2874e7fea08d9690ed9945ef4680280b182c387af397050c372f1ca3aceeb50,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/preview-desktop-branch-failed.png,158597,e6a9f0e0270112a291cf287167793867bdd77a904c0c4824c51d438f0262d6bd,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/preview-phone-returned.png,44926,a6e62339c42b2f916e86b1d26e50193bc3768d82f572f5a3b01e669aa6ff57ad,.png,true
-01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-code-panel.html,281988,e7b511e88fcd57bf918b799b6822c116961f6fb9830c7390167566145a494243,.html,false
+01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-code-panel.html,281903,444c661a46d62d14c391bb56ba45b1d1439447f92130f9a5f02ddae5dbbb6f16,.html,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-desktop-code-panel-assets.json,1640,2d8b6503922b9cb90513befa35f612d1a09b07271b058e9406a00c3d23705949,.json,false
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/source-phone-menu-failed.png,47647,b1eb1590f3bb13b9584e04019bc9205bb14548370fd7bd70a1875b7336309325,.png,true
 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main,4Project.rar,.site-import/observations/repaired-phone-top.png,48344,6d5e05cd86dcbefc4bffda34acbe84398e2afbe71f86bbe9c3965bbaaf81e2db,.png,true

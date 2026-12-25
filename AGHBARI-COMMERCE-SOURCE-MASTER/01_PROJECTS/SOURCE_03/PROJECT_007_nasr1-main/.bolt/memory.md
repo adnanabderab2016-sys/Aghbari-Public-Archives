@@ -18,7 +18,7 @@
 - Registration: phone-based signup → pending admin approval → first admin self-activates as manager.
 - Role-based access governs visible modules; storefront and admin coexist.
 - Admin settings: tabbed system over `settings` table; integrations (Onyx Pro, WhatsApp) in "التكاملات" tab. Reusable `SettingsPanel`/`SettingInput`/`SettingToggle` exported from `AdminPages.tsx`.
-- Navigation: collapsible right sidebar (desktop) and bottom nav bar with 5 tabs + cart badge (mobile); "back in stock" cards; official WhatsApp link (+967773636735) in storefront bar.
+- Navigation: collapsible right sidebar (desktop) and bottom nav bar with 5 tabs + cart badge (mobile); "back in stock" cards; official WhatsApp link (+967701855344 in storefront bar.
 - Data-loading failures surface friendly Arabic error banners; name/item-code search as fallback when backend unavailable.
 - Missing/out-of-stock items hidden from customers rather than shown as errors.
 

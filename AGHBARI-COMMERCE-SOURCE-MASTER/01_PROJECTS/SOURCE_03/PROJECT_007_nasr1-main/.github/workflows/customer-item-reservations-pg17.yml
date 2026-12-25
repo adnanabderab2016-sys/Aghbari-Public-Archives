@@ -1,0 +1,72 @@
+name: Customer Item Reservations PostgreSQL 17
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261211150000_customer_item_reservations.sql"
+      - "supabase/migrations/20261211170000_customer_item_reservation_admin_settings.sql"
+      - "supabase/migrations/20261211180000_customer_item_reservation_admin_history.sql"
+      - "supabase/tests/customer_item_reservations_acceptance.sql"
+      - "supabase/tests/customer_item_reservations_concurrency.sh"
+      - ".github/workflows/customer-item-reservations-pg17.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261211150000_customer_item_reservations.sql"
+      - "supabase/migrations/20261211170000_customer_item_reservation_admin_settings.sql"
+      - "supabase/migrations/20261211180000_customer_item_reservation_admin_history.sql"
+      - "supabase/tests/customer_item_reservations_acceptance.sql"
+      - "supabase/tests/customer_item_reservations_concurrency.sh"
+      - ".github/workflows/customer-item-reservations-pg17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-item-reservations-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  customer-item-reservations:
+    name: FEFO holds, expiry, cancellation, order transfer and tenant isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: public.ecr.aws/supabase/postgres:17.6.1.166
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Prove customer reservation lifecycle and isolation
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file supabase/tests/customer_item_reservations_acceptance.sql
+
+      - name: Prove concurrent idempotency and no overselling
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          bash supabase/tests/customer_item_reservations_concurrency.sh

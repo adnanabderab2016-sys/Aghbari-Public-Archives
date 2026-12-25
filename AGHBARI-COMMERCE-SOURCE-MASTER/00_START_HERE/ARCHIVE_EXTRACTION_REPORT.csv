@@ -3,6 +3,6 @@ Nasr2-main/Nasr2-main/docs/project-bolt-github-7sl6ykzz (5).zip,NESTED_EXTRACTED
 4Project.rar,EXTRACTED,SOURCE_01,Outer archive integrity and extraction succeeded
 4ProjectNs20AndAhmes.rar,EXTRACTED,SOURCE_02,Outer archive integrity and extraction succeeded
 Nasr5-main/Nasr5-main/aghbari-export.zip,NESTED_EXTRACTED,Nasr5-main/Nasr5-main/aghbari-export__EXTRACTED,Nested archive expanded after checking its content
-Nasr5-main/Nasr5-main/project.zip,NESTED_PARTIAL_RECOVERED,Nasr5-main/Nasr5-main/project__EXTRACTED,Local-file recovery only; verified_entries=820; files_written=6; skipped=813; truncated_member=./node_modules/@babel/types/lib/builders/flow/createFlowUnionType.js; sha256=188f5fef037693abdf5993a47e4d7d67c025345086e910c345ce19e2026d9d14; original archive retained
+Nasr5-main/Nasr5-main/project.zip,NESTED_PARTIAL_RECOVERED,Nasr5-main/Nasr5-main/project__EXTRACTED,Local-file recovery only; verified_entries=820; files_written=29; vendor_licenses=23; skipped=790; truncated_member=./node_modules/@babel/types/lib/builders/flow/createFlowUnionType.js; sha256=188f5fef037693abdf5993a47e4d7d67c025345086e910c345ce19e2026d9d14; original archive retained
 ahadnanmo4Project.rar,EXTRACTED,SOURCE_03,Outer archive integrity and extraction succeeded
 github-nsadnan20-ship-it-complete.zip,EXTRACTED,SOURCE_04,Outer archive integrity and extraction succeeded

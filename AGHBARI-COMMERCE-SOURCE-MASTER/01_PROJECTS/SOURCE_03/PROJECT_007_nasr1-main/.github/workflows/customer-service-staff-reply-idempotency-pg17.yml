@@ -1,0 +1,126 @@
+name: Customer Service Staff Reply Idempotency PostgreSQL 17
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261210163000_customer_service_staff_reply_idempotency.sql"
+      - "supabase/tests/customer_service_staff_reply_idempotency_acceptance.sql"
+      - ".github/workflows/customer-service-staff-reply-idempotency-pg17.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261210163000_customer_service_staff_reply_idempotency.sql"
+      - "supabase/tests/customer_service_staff_reply_idempotency_acceptance.sql"
+      - ".github/workflows/customer-service-staff-reply-idempotency-pg17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-service-staff-reply-idempotency-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  customer-service-staff-reply:
+    name: Staff reply idempotency, tenant isolation and exactly-once side effects
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: public.ecr.aws/supabase/postgres:17.6.1.166
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Prove staff reply replay, changed-input rejection and tenant isolation
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file supabase/tests/customer_service_staff_reply_idempotency_acceptance.sql
+      - name: Prove concurrent staff retries create one message, event, audit and notification set
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          run_reply() {
+            psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --tuples-only --no-align
+          }
+          run_reply > /tmp/customer-staff-reply-first.log 2>&1 <<'SQL' &
+          BEGIN;
+          SELECT pg_catalog.set_config('app.profile_id','30000000-0000-4000-8000-000000000001',true);
+          SELECT pg_catalog.set_config('app.organization_id','20000000-0000-4000-8000-000000000001',true);
+          SELECT pg_catalog.set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',true);
+          SELECT public.add_customer_service_case_staff_message(
+            '61000000-0000-4000-8000-000000000002','رد واحد متزامن','staff-case-concurrent-reply-0001'
+          );
+          SELECT pg_catalog.pg_sleep(1);
+          COMMIT;
+          SQL
+          first_pid=$!
+          sleep 0.15
+          run_reply > /tmp/customer-staff-reply-second.log 2>&1 <<'SQL' &
+          BEGIN;
+          SELECT pg_catalog.set_config('app.profile_id','30000000-0000-4000-8000-000000000001',true);
+          SELECT pg_catalog.set_config('app.organization_id','20000000-0000-4000-8000-000000000001',true);
+          SELECT pg_catalog.set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001',true);
+          SELECT public.add_customer_service_case_staff_message(
+            '61000000-0000-4000-8000-000000000002','رد واحد متزامن','staff-case-concurrent-reply-0001'
+          );
+          COMMIT;
+          SQL
+          second_pid=$!
+          wait "$first_pid"
+          wait "$second_pid"
+          grep -q '"replayed": false' /tmp/customer-staff-reply-first.log
+          grep -q '"replayed": true' /tmp/customer-staff-reply-second.log
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 <<'SQL'
+          DO $concurrency$
+          DECLARE
+            v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count FROM public.customer_service_case_messages
+             WHERE case_id='61000000-0000-4000-8000-000000000002'
+               AND author_profile_id='30000000-0000-4000-8000-000000000001'
+               AND author_side='staff'
+               AND idempotency_key='staff-case-concurrent-reply-0001';
+            IF v_count<>1 THEN RAISE EXCEPTION 'concurrent retries created % staff messages instead of one',v_count; END IF;
+            SELECT count(*) INTO v_count FROM public.customer_service_case_events
+             WHERE case_id='61000000-0000-4000-8000-000000000002'
+               AND new_value->>'message_id' IN (
+                 SELECT id::text FROM public.customer_service_case_messages
+                  WHERE idempotency_key='staff-case-concurrent-reply-0001'
+               );
+            IF v_count<>1 THEN RAISE EXCEPTION 'concurrent retries created % case events instead of one',v_count; END IF;
+            SELECT count(*) INTO v_count FROM public.audit_logs
+             WHERE action='customer_service_case.staff_reply'
+               AND new_value->>'message_id' IN (
+                 SELECT id::text FROM public.customer_service_case_messages
+                  WHERE idempotency_key='staff-case-concurrent-reply-0001'
+               );
+            IF v_count<>1 THEN RAISE EXCEPTION 'concurrent retries created % audit rows instead of one',v_count; END IF;
+            SELECT count(*) INTO v_count FROM public.notifications
+             WHERE title='رد فريق الأغبري على الحالة: CASE-A-002';
+            IF v_count<>2 THEN RAISE EXCEPTION 'concurrent retries must notify each customer contact once; found % notifications',v_count; END IF;
+          END
+          $concurrency$;
+          SQL

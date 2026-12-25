@@ -105,7 +105,7 @@ SELECT provider, key_value, label, is_active, priority FROM ai_provider_keys ORD
 
 ---
 
-## 6. سيناريوهات الانتقال للحساب الثاني (nas.msr2015@gmail.com)
+## 6. سيناريوهات الانتقال للحساب الثاني (archive-f338ce071072@example.invalid)
 
 ### السيناريو A: نفس مشروع Supabase (موصى به)
 إذا كان الحساب الثاني يُربط بنفس مشروع Supabase (عن طريق Supabase Dashboard > Project Settings > Transfer Ownership، أو إضافة المستخدم كـ Owner):
@@ -118,7 +118,7 @@ SELECT provider, key_value, label, is_active, priority FROM ai_provider_keys ORD
 > لمنح الحساب الثاني صلاحية Owner على مشروع Supabase:
 > - اذهب إلى https://supabase.com/dashboard/projects
 > - Project Settings > General > Transfer Project Ownership
-> - أو: Project Settings > Team Members > Add member (nas.msr2015@gmail.com) كـ Owner
+> - أو: Project Settings > Team Members > Add member (archive-f338ce071072@example.invalid) كـ Owner
 
 ### السيناريو B: مشروع Supabase جديد (إذا تعذّر نقل الملكية)
 إذا أنشأ Bolt للحساب الثاني مشروع Supabase **جديد**، يجب迁移 البيانات:
@@ -153,7 +153,7 @@ pg_dump "SUPABASE_DB_URL" -F p -f backup.sql
 
 1. **استيراد المشروع من GitHub**: https://github.com/ahmedalag7777-cyber/FromBegning
 2. **ربط مشروع Supabase**: 
-   - الخيار الأمثل: نقل ملكية مشروع Supabase الحالي إلى nas.msr2015@gmail.com
+   - الخيار الأمثل: نقل ملكية مشروع Supabase الحالي إلى archive-f338ce071072@example.invalid
    - أو إضافته كـ Owner في Team Members
 3. **التحقق من متغيرات البيئة**: بعد الاستيراد، تأكد أن `VITE_SUPABASE_URL` و `VITE_SUPABASE_ANON_KEY` محقونة (Bolt يفعل هذا تلقائياً)
 4. **التحقق من Edge Functions**: افتح Admin > AI Keys للتأكد أن المفاتيح تُقرأ من قاعدة البيانات
@@ -161,7 +161,7 @@ pg_dump "SUPABASE_DB_URL" -F p -f backup.sql
 
 ## 9. خطوات استئناف العمل في الحساب الثاني
 
-1. افتح Bolt.new ببريد nas.msr2015@gmail.com
+1. افتح Bolt.new ببريد archive-f338ce071072@example.invalid
 2. استورد المشروع من GitHub: https://github.com/ahmedalag7777-cyber/FromBegning
 3. انتظر حتى يُحمّل المشروع وتُحقن متغيرات Supabase
 4. افتح المعاينة — يجب أن يظهر المتجر بالمنتجات والفئات

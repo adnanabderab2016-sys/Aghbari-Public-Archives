@@ -1,0 +1,86 @@
+name: Customer Shopping Lists PostgreSQL 17
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261120050000_customer_shopping_lists.sql"
+      - "supabase/migrations/20261120060000_customer_shopping_lists_background_scheduler.sql"
+      - "supabase/migrations/20261210150000_customer_order_shopping_list_replay_idempotency.sql"
+      - "supabase/tests/customer_shopping_lists_acceptance.sql"
+      - "supabase/tests/customer_order_shopping_list_replay_acceptance.sql"
+      - "src/components/CustomerOrders.tsx"
+      - "src/lib/customer-order-shopping-list-rpc.ts"
+      - "src/lib/customer-order-shopping-list-rpc.test.ts"
+      - ".github/workflows/customer-shopping-lists-pg17.yml"
+      - "src/components/CustomerShoppingListsWorkspace.tsx"
+      - "src/components/CustomerOrders.tsx"
+      - "src/lib/customer-order-shopping-list-rpc.ts"
+      - "src/lib/customer-order-shopping-list-rpc.test.ts"
+      - "src/lib/customer-shopping-lists.ts"
+      - "src/lib/customer-shopping-lists.test.ts"
+      - "src/lib/customer-shopping-lists-xlsx.ts"
+      - "src/lib/customer-shopping-lists-xlsx.test.ts"
+      - "src/routes/reorder.tsx"
+      - "tsconfig.p1-typecheck.json"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261120050000_customer_shopping_lists.sql"
+      - "supabase/migrations/20261120060000_customer_shopping_lists_background_scheduler.sql"
+      - "supabase/migrations/20261210150000_customer_order_shopping_list_replay_idempotency.sql"
+      - "supabase/tests/customer_shopping_lists_acceptance.sql"
+      - ".github/workflows/customer-shopping-lists-pg17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-shopping-lists-pg17-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  shopping-list-authorization-and-atomic-cart:
+    name: Shopping lists, tenant privacy, recurrence and atomic cart acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: public.ecr.aws/supabase/postgres:17.6.1.166
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Prove tenant isolation, membership revocation, recurrence and no duplicate cart application
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file supabase/tests/customer_shopping_lists_acceptance.sql
+
+      - name: Prove order-to-shopping-list replay and tenant ownership
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          createdb --maintenance-db="$DATABASE_URL" customer_order_shopping_list_replay
+          psql "postgresql://postgres:postgres@localhost:5432/customer_order_shopping_list_replay" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file supabase/tests/customer_order_shopping_list_replay_acceptance.sql

@@ -1,0 +1,189 @@
+name: P3 tooling validation
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "scripts/*.mjs"
+      - "scripts/*.py"
+      - "public/sw.js"
+      - "src/test/service-worker.test.ts"
+      - "src/test/service-worker-mime-cache-acceptance.test.ts"
+      - "docs/engineering/remediation/codeinspector-2026-10-31/P3.md"
+      - "src/lib/intelligence/free-ai-policy.test.ts"
+      - "src/lib/intelligence/daily-decisions.test.ts"
+      - "docs/bolt-source-reconciliation/tools/*.mjs"
+      - ".github/workflows/p3-tooling-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p3-tooling-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  python-tooling:
+    name: Python syntax and tooling self-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact pull-request head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Compile all scoped Python utilities
+        run: |
+          python -m py_compile scripts/persist-bolt-reconciliation-evidence.py
+          python -m py_compile scripts/reconcile-bolt-recovery-archives.py
+          python -m py_compile scripts/reconcile-source-release-snapshots.py
+          python -m py_compile scripts/diagnostic_logging.py
+      - name: Run archive and persistence self-tests
+        run: |
+          python scripts/persist-bolt-reconciliation-evidence.py --self-test
+          python scripts/reconcile-bolt-recovery-archives.py --self-test
+          python scripts/reconcile-source-release-snapshots.py --self-test
+          python scripts/diagnostic_logging.py --self-test
+
+  javascript-tooling:
+    name: JavaScript syntax, service-worker and logger redaction checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact pull-request head
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+      - name: Set up Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Syntax-check changed JavaScript utilities and service worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in \
+            public/sw.js \
+            scripts/diagnostic-logger.mjs \
+            scripts/test-admin-catalog-commands.mjs \
+            scripts/test-async-export-jobs.mjs \
+            scripts/test-customer-address-concurrency.mjs \
+            scripts/test-general-journal-reversal-concurrency.mjs \
+            scripts/test-import-finalizer-tenant-scope.mjs \
+            scripts/test-import-inventory-snapshot-contract.mjs \
+            scripts/test-onyx-reconciliation.mjs \
+            scripts/test-onyx-reconciliation-concurrency.mjs \
+            scripts/test-onyx-source-evidence.mjs \
+            scripts/test-ai-gateway-telemetry.mjs \
+            scripts/ai-gateway-telemetry-cleanup.mjs \
+            scripts/test-ai-gateway-telemetry-cleanup.mjs \
+            scripts/test-order-input-hardening.mjs \
+            scripts/test-stock-count-start-audit.mjs \
+            scripts/test-store-executive-analytics.mjs \
+            docs/bolt-source-reconciliation/tools/collect-source-inputs.mjs; do
+            node --check "$file"
+          done
+      - name: Verify critical database cleanup fails closed
+        run: node scripts/test-critical-cleanup.mjs
+      - name: Verify AI gateway telemetry cleanup fails closed
+        run: node scripts/test-ai-gateway-telemetry-cleanup.mjs
+      - name: Verify structured logger redacts diagnostic secrets
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { logError, logInfo } from "./scripts/diagnostic-logger.mjs";
+
+          let stdout = "";
+          let stderr = "";
+          const originalStdout = process.stdout.write.bind(process.stdout);
+          const originalStderr = process.stderr.write.bind(process.stderr);
+
+          process.stdout.write = (chunk, encoding, callback) => {
+            stdout += Buffer.isBuffer(chunk) ? chunk.toString() : String(chunk);
+            if (typeof encoding === "function") encoding();
+            else if (typeof callback === "function") callback();
+            return true;
+          };
+          process.stderr.write = (chunk, encoding, callback) => {
+            stderr += Buffer.isBuffer(chunk) ? chunk.toString() : String(chunk);
+            if (typeof encoding === "function") encoding();
+            else if (typeof callback === "function") callback();
+            return true;
+          };
+
+          try {
+            logInfo(
+              "postgresql://ci-user:archive-06b57c5db898@example.invalid/app",
+              "Bearer fixture-bearer-token",
+              { service_role_key: "fixture-service-role-secret", apiKey: "fixture-api-key" },
+              "archive-d6842c6b8451@example.invalid",
+              "<REDACTED>",
+              "eyJ" + "a".repeat(16) + "." + "b".repeat(16) + "." + "c".repeat(12),
+            );
+            const sensitiveError = new Error(
+              "callback failed https://auth.example.test/callback?access_token=<REDACTED>&refresh_token=fixture-refresh-token&client_secret=<REDACTED>&code=fixture-oauth-code",
+            );
+            sensitiveError.stack =
+              "Error: callback failed at https://auth.example.test/callback?access_token=<REDACTED>&refresh_token=fixture-stack-refresh-token&client_secret=<REDACTED>&code=fixture-stack-oauth-code";
+            logError(new Error("password=<REDACTED>"));
+            logError(sensitiveError);
+            logInfo(
+              "redirect https://auth.example.test/callback?access_token=<REDACTED>&refresh_token=fixture-query-refresh-token&client_secret=<REDACTED>&code=fixture-query-oauth-code#access_token=<REDACTED>",
+            );
+          } finally {
+            process.stdout.write = originalStdout;
+            process.stderr.write = originalStderr;
+          }
+
+          const infoRecords = stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+          const errorRecords = stderr.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+          assert.ok(infoRecords.length >= 2, "expected independent INFO JSONL records");
+          assert.equal(errorRecords.length, 2, "expected one JSONL record per logError call");
+          assert.ok(infoRecords.every((record) => record.level === "INFO"));
+          assert.ok(errorRecords.every((record) => record.level === "ERROR"));
+          assert.equal(errorRecords[0].errors.length, 1);
+          assert.equal(errorRecords[1].errors.length, 1);
+          const sensitiveError = errorRecords[1].errors[0];
+          const output = stdout + stderr;
+          for (const secret of [
+            "fixture-db-password",
+            "fixture-bearer-token",
+            "fixture-service-role-secret",
+            "fixture-api-key",
+            "fixture-error-password",
+            "archive-d6842c6b8451@example.invalid",
+            "<REDACTED>",
+            "<REDACTED>",
+            "fixture-access-token",
+            "fixture-refresh-token",
+            "fixture-client-secret",
+            "fixture-oauth-code",
+            "fixture-stack-access-token",
+            "fixture-stack-refresh-token",
+            "fixture-stack-client-secret",
+            "fixture-stack-oauth-code",
+            "fixture-query-access-token",
+            "fixture-query-refresh-token",
+            "fixture-query-client-secret",
+            "fixture-query-oauth-code",
+            "fixture-fragment-token",
+          ]) assert.equal(output.includes(secret), false, "logger leaked " + secret);
+          assert.match(sensitiveError.message, /\[REDACTED\]/);
+          assert.match(sensitiveError.stack, /\[REDACTED\]/);
+          assert.match(output, /access_token=\[REDACTED\]/);
+          assert.match(output, /refresh_token=\[REDACTED\]/);
+          assert.match(output, /client_secret=\[REDACTED\]/);
+          assert.match(output, /code=\[REDACTED\]/);
+          assert.match(output, /\[REDACTED\]/);
+          assert.match(output, /\[REDACTED_EMAIL\]/);
+          assert.match(output, /\[REDACTED_TOKEN\]/);
+          assert.match(output, /\[REDACTED_JWT\]/);
+          NODE

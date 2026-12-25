@@ -149,6 +149,10 @@
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,public/manifest.webmanifest,439,7694d35a8d916e440b0e04c72b341bc779f9107d4d324cbf6f6de68ae9c7a05b,.webmanifest,true
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,public/sw.js,2663,986f81f0a24f5e30c0b8d78a0cfe949af3eb45c656627834c4a6066226119473,.js,false
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,public/favicon.ico,20373,dd821076a9b03adc2173c93956226aea3d92482d7578fc4339c5d3a2e9c24586,.ico,true
+01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,.github/workflows/bolt-recovery-archive-reconciliation.yml,2502,a5f8a7ca69bedd8ad34b5bdb381a7936b5ae741cd27affa121e0a644bb4c2392,.yml,false
+01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,.github/workflows/p2-playwright-critical-paths.yml,33117,b7ebf891572a082dae868f560ee3d614474234baa51eb65810a03e070545a10c,.yml,false
+01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,.github/workflows/commerce-checks.yml,11594,bbbc3a4b3a534dce129ab2ecc37058927262ff6d8f3366bcb8162ef61ef3aea4,.yml,false
+01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,.github/workflows/source-release-snapshot-audit.yml,1070,3d0c81f6cba2dc1dcda4d8f65e75d479fc0f6265e20255ca00fb2d3560c5d070,.yml,false
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,scripts/test-staff-receivables-aging-credit-memo-parity.mjs,13568,b8968b186193d0952688da71a58bdb60c8d9101d30ea19650931bc039e25ee2d,.mjs,false
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,scripts/test-stock-count-start-audit.mjs,11072,936e4fd76876d39d918dd16212ae60e24fff61f0f43fa830565e93f54f69f001,.mjs,false
 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6,github-nsadnan20-ship-it-complete.zip,scripts/test-price-grid-atomicity.mjs,11573,3aed95f52ef212bdaee4e21cdd5b3f0880e021e458edd3efd81ce765407eb17e,.mjs,false

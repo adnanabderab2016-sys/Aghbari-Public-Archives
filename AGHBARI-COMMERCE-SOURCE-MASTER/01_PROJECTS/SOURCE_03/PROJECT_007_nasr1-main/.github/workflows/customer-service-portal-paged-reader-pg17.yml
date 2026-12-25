@@ -1,0 +1,59 @@
+name: Customer Service Portal Paged Reader PostgreSQL 17
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261210170000_customer_service_portal_paged_reader_volatile.sql"
+      - "supabase/tests/customer_service_portal_paged_reader_volatile_acceptance.sql"
+      - ".github/workflows/customer-service-portal-paged-reader-pg17.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261210170000_customer_service_portal_paged_reader_volatile.sql"
+      - "supabase/tests/customer_service_portal_paged_reader_volatile_acceptance.sql"
+      - ".github/workflows/customer-service-portal-paged-reader-pg17.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-service-portal-paged-reader-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  customer-service-portal-paged-reader:
+    name: Customer service paged reader locking contract on PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: public.ecr.aws/supabase/postgres:17.6.1.166
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Prove VOLATILE locking reader, tenant isolation and live pagination
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 \
+            --file supabase/tests/customer_service_portal_paged_reader_volatile_acceptance.sql

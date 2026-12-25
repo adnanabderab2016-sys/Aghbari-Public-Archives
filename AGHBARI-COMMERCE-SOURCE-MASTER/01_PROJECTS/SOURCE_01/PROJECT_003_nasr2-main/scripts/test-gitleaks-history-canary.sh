@@ -16,7 +16,7 @@ synthetic_key="$(printf '%s%s' 'AKIA' 'QWERTYUIOPASDFGH')"
 
 git -C "$repository" init --quiet --initial-branch=main
 git -C "$repository" config user.name "P1 Gitleaks Canary"
-git -C "$repository" config user.email "p1-gitleaks-canary@example.test"
+git -C "$repository" config user.email "archive-8ed2803059c5@example.invalid"
 
 printf 'aws_access_key_id=%s\n' "$synthetic_key" > "$repository/legacy-fixture.txt"
 git -C "$repository" add legacy-fixture.txt

@@ -1,0 +1,238 @@
+name: P4 ERP Checkpoint PostgreSQL 17 Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/p4-erp-checkpoint-postgres17.yml"
+      - "docs/execution/ACTIVE_HANDOFF.md"
+      - "supabase/config.toml"
+      - "supabase/functions/_shared/erp-connectors/**"
+      - "supabase/functions/erp-read-sync/**"
+      - "supabase/migrations/20261128010000_erp_sync_durable_checkpoint_staging.sql"
+      - "supabase/migrations/20261128010100_erp_sync_durable_checkpoint_persist_fn.sql"
+      - "supabase/migrations/20261128010200_erp_sync_durable_checkpoint_persist_revoke.sql"
+      - "supabase/migrations/20261128010300_erp_sync_durable_checkpoint_persist_grant.sql"
+      - "supabase/migrations/20261203190000_erp_sync_status_failure_audit.sql"
+      - "scripts/test-erp-sync-checkpoint-store.mjs"
+      - "scripts/seed-p2-local-playwright.mjs"
+      - "scripts/prepare-p2-local-storage-migrations.mjs"
+      - "src/lib/erp-connectors/readonly-sync.test.ts"
+      - "src/lib/erp-connectors/supabase-checkpoint-store.test.ts"
+      - "src/lib/erp-connectors/erp-read-sync-handler.test.ts"
+      - "tsconfig.p4-typecheck.json"
+      - "package.json"
+      - "bun.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+# A later PR update must not cancel an in-flight exact-SHA database proof.
+concurrency:
+  group: p4-erp-checkpoint-pg17-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  erp-checkpoint-postgres17:
+    name: Durable ERP cursor, tenant staging and replay on isolated PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Select exact PR source SHA
+        id: source
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          source_sha="$PR_HEAD_SHA"
+          if [ -z "$source_sha" ]; then source_sha="$EVENT_SHA"; fi
+          echo "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
+          {
+            echo "## P4 ERP PostgreSQL 17 acceptance"
+            echo "- Exact source SHA: `$source_sha`"
+            echo "- All operations target a disposable local Supabase/PostgreSQL 17 stack."
+            echo "- No hosted Supabase URL, production credential, vendor transport or live ERP request is used."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 1
+
+      - name: Setup Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+
+      - name: Install exact-lockfile dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/p4-bun-install-$attempt.log"
+            if bun install --frozen-lockfile --registry=https://registry.npmjs.org 2>&1 | tee "$log_file"; then
+              echo "Frozen-lockfile install succeeded (attempt $attempt)." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests|rate.?limit' "$log_file"; then
+              echo "::error::Dependency installation failed for a non-rate-limit reason."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Package registry throttling::HTTP 429 persisted after three attempts."
+              exit 1
+            fi
+            sleep $((attempt * 20))
+          done
+
+      - name: Run focused ERP connector regression tests
+        run: >-
+          bunx vitest run
+          src/lib/erp-connectors/readonly-sync.test.ts
+          src/lib/erp-connectors/supabase-checkpoint-store.test.ts
+          src/lib/erp-connectors/erp-read-sync-handler.test.ts
+
+      - name: Run P4 strict TypeScript contract check
+        run: bunx tsc --noEmit -p tsconfig.p4-typecheck.json
+
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359
+        with:
+          version: 2.84.2
+
+      - name: Verify disposable container runtime
+        run: docker info
+
+      - name: Prepare isolated local Supabase migration copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          local_project="$RUNNER_TEMP/p2-local-supabase"
+          mkdir -p "$local_project/supabase"
+          cp -R supabase/. "$local_project/supabase/"
+          test -f "$local_project/supabase/config.toml"
+          test -d "$local_project/supabase/migrations"
+          sed -i '1s/.*/project_id = "p4-erp-checkpoint-pg17"/' "$local_project/supabase/config.toml"
+          read -r db_port shadow_port < <(node -e 'const net=require("node:net");const servers=[net.createServer(),net.createServer()];Promise.all(servers.map((server)=>new Promise((resolve)=>server.listen(0,"127.0.0.1",()=>resolve(server.address().port))))).then((ports)=>{console.log(ports.join(" "));servers.forEach((server)=>server.close());});')
+          test -n "$db_port" && test -n "$shadow_port" && test "$db_port" != "$shadow_port"
+          sed -i "/^\[db\]$/a port = $db_port\nshadow_port = $shadow_port" "$local_project/supabase/config.toml"
+          grep -q "^port = $db_port$" "$local_project/supabase/config.toml"
+          grep -q "^shadow_port = $shadow_port$" "$local_project/supabase/config.toml"
+          node scripts/prepare-p2-local-storage-migrations.mjs "$local_project/supabase/migrations"
+          {
+            echo "- Prepared an isolated migration copy under RUNNER_TEMP; source migrations remain untouched."
+            echo "- Storage compatibility changes apply only to three historical storage.objects policy/grant migrations in the disposable copy."
+            echo "- Product-image bucket MIME and 8 MiB restrictions are checked by the preparation script."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Authenticate read-only to GHCR for local Supabase images
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Start isolated local Supabase services with PostgreSQL 17
+        timeout-minutes: 13
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          test "$(sed -n '1p' supabase/config.toml)" = 'project_id = "p4-erp-checkpoint-pg17"'
+          registry=ghcr.io
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/p4-supabase-start-$attempt.log"
+            if SUPABASE_INTERNAL_IMAGE_REGISTRY="$registry" timeout 210s supabase start --exclude realtime,studio,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta --ignore-health-check 2>&1 | tee "$log_file"; then
+              echo "Isolated local Supabase stack started." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if ! grep -Eiq 'toomanyrequests|429[[:space:]]+Too Many Requests|rate.limit' "$log_file"; then
+              echo "::error title=Local Supabase startup failed::Non-retryable startup error."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Supabase image pull throttled::Three bounded attempts were exhausted."
+              exit 1
+            fi
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            if [ "$registry" = "ghcr.io" ]; then registry=docker.io; fi
+            sleep $((attempt * 15))
+          done
+
+      - name: Apply all repository migrations to disposable PostgreSQL 17
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          timeout 12m supabase db reset --local
+
+      - name: Export disposable local Supabase credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          supabase status -o env \
+            --override-name api.url=SUPABASE_URL \
+            --override-name auth.anon_key=SUPABASE_PUBLISHABLE_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            --override-name db.url=TEST_DATABASE_URL | \
+            sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
+
+      - name: Create ephemeral local tenant and auth fixtures
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/seed-p2-local-playwright.mjs
+
+      - name: Accept durable ERP cursor, tenant staging, replay and service-role JWT boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/p4-erp-checkpoint-acceptance.log"
+          node scripts/test-erp-sync-checkpoint-store.mjs 2>&1 | tee "$log_file"
+          grep -q 'ERP_SYNC_CHECKPOINT_POSTGRES17_PASS' "$log_file"
+
+      - name: Record exact-SHA acceptance proof
+        if: success()
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "## P4 ERP PostgreSQL 17: PASS"
+            echo "- Exact source SHA: `$SOURCE_SHA`"
+            echo "- Migration replay and durable ERP checkpoint acceptance completed on disposable local PostgreSQL 17."
+            echo "- Scope: tenant-scoped staging, replay/idempotency, receipt history, compare-and-swap and mixed SQL/JWT role denial."
+            echo "- No hosted/production DB, external ERP endpoint, live integration or persistent data was touched."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Capture local Supabase diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          supabase status
+          supabase logs --local --level error > "$RUNNER_TEMP/p4-supabase-error.log" 2>&1
+          tail -n 200 "$RUNNER_TEMP/p4-supabase-error.log"
+
+      - name: Stop disposable Supabase
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if [ -f "$RUNNER_TEMP/p2-local-supabase/supabase/config.toml" ]; then
+            cd "$RUNNER_TEMP/p2-local-supabase"
+            supabase stop --no-backup
+          fi

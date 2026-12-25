@@ -1,0 +1,1015 @@
+name: P2 Playwright Critical Paths
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "supabase/**"
+      - "scripts/seed-p2-local-playwright.mjs"
+      - "scripts/test-admin-import-snapshot-application.mjs"
+      - "scripts/test-runtime-error-log.mjs"
+      - "scripts/test-customer-order-amendment-replay.mjs"
+      - "scripts/test-customer-interaction-history-pagination.mjs"
+      - "scripts/test-customer360-order-history-pagination.mjs"
+      - "scripts/test-customer-asset-replacement.mjs"
+      - "scripts/test-authorization-capability-registry.mjs"
+      - "scripts/test-product-image-storage.ts"
+      - "scripts/prepare-p2-local-storage-migrations.mjs"
+      - "scripts/test-local-endpoint-guard.mjs"
+      - "scripts/lib/local-endpoint-guard.mjs"
+      - "scripts/test-price-grid-atomicity.mjs"
+      - "scripts/test-admin-catalog-category-hierarchy.mjs"
+      - "scripts/test-cash-expense-journal-posting.mjs"
+      - "scripts/test-cash-expense-commitments.mjs"
+      - "scripts/test-supplier-invoice-workspace-search.mjs"
+      - "supabase/migrations/20261126150000_supplier_invoice_register_server_filters.sql"
+      - "scripts/test-business-health-supplier-payable-activity.mjs"
+      - "scripts/test-claim-evidence-drilldown.mjs"
+      - "src/components/CashExpenseCommitmentWorkspace.tsx"
+      - "src/lib/cash-expense-commitments.ts"
+      - "src/lib/cash-expense-commitments.test.ts"
+      - "src/lib/intelligence/cashflow-schedule-client.ts"
+      - "src/lib/intelligence/cashflow-schedule-client.operating-commitments.test.ts"
+      - "scripts/test-purchase-receipt-accounting.mjs"
+      - "scripts/test-supplier-invoice-three-way-accounting.mjs"
+      - "scripts/test-inventory-batch-fefo.mjs"
+      - "scripts/test-product-gross-margin-batch-cogs.mjs"
+      - "scripts/test-onyx-inventory-reconciliation-batch-manifest.mjs"
+      - "scripts/test-storefront-product-reviews.mjs"
+      - "scripts/test-storefront-product-questions.mjs"
+      - "scripts/test-ai-prompt-governance.mjs"
+      - "scripts/test-customer-receivable-aging-identity.mjs"
+      - "scripts/test-customer-financial-source-routing.mjs"
+      - "scripts/test-inventory-adjustment-v2-authorization.mjs"
+      - "scripts/test-decision-outcome-snapshot-required.mjs"
+      - "scripts/test-task-quality-review-authorization.mjs"
+      - "scripts/test-decision-policy-learning-candidate.mjs"
+      - "e2e/**"
+      - "playwright.config.ts"
+      - "tsconfig.p2-e2e-typecheck.json"
+      - "vite.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - "bun.lock"
+      - ".github/workflows/p2-playwright-critical-paths.yml"
+      - ".github/workflows/p1-admin-context-verification.yml"
+      - "src/components/PurchaseOrdersPage.tsx"
+      - "src/components/SupplierInvoiceWorkspace.tsx"
+      - "src/components/SupplierFinancialWorkspaceHub.tsx"
+      - "src/components/SupplierFinancialWorkspaceHub.test.tsx"
+      - "src/lib/supplier-invoice-order-quantities.ts"
+      - "src/lib/supplier-invoice-order-quantities.test.ts"
+      - "scripts/test-erp-sync-checkpoint-store.mjs"
+      - "tsconfig.p4-typecheck.json"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: p2-playwright-critical-paths-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-infrastructure-gate:
+    name: Authenticated E2E infrastructure gate
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.e2e_gate.outputs.ready }}
+    steps:
+      - name: Explicitly gate external test infrastructure
+        id: e2e_gate
+        shell: bash
+        env:
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL_B: ${{ secrets.E2E_EMAIL_B }}
+          E2E_PASSWORD_B: ${{ secrets.E2E_PASSWORD_B }}
+          E2E_PHONE: ${{ secrets.E2E_PHONE }}
+          E2E_ALLOW_TEST_WRITES: ${{ secrets.E2E_ALLOW_TEST_WRITES }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in E2E_SUPABASE_URL E2E_SUPABASE_PUBLISHABLE_KEY E2E_EMAIL E2E_PASSWORD E2E_EMAIL_B E2E_PASSWORD_B E2E_PHONE; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "$E2E_ALLOW_TEST_WRITES" != "YES_I_CONFIRM_NON_PRODUCTION" ]; then
+            missing+=("E2E_ALLOW_TEST_WRITES (must explicitly confirm non-production writes)")
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=NOT RUN / BLOCKED_EXTERNAL::Playwright needs a dedicated non-production Supabase project, two cross-organization test accounts, and explicit permission to create test orders."
+            {
+              echo "## Playwright acceptance: NOT RUN / BLOCKED_EXTERNAL"
+              echo
+              echo "Authenticated order creation and cross-organization denial are NOT RUN / BLOCKED_EXTERNAL. Missing or unconfirmed settings: ${missing[*]}."
+              echo "A separate read-only public UI smoke may run without these credentials; it does not prove authentication, pricing backend behavior, or tenant isolation."
+              echo "This gate is not a pass for the authenticated critical path. No synthetic credentials, production writes, or privilege bypasses are used."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            node -e "const u=new URL(process.env.E2E_SUPABASE_URL);if(!['https:','http:'].includes(u.protocol))throw new Error('Invalid test Supabase URL');if(u.username||u.password)throw new Error('Supabase URL must not embed credentials')"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "## Playwright acceptance: dedicated test settings confirmed"
+              echo
+              echo "The browser job checks out the exact pull-request head SHA before build and test."
+              echo "The workflow will build this SHA and write only to the declared isolated E2E backend."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  browser-critical-paths:
+    name: Playwright customer order and tenant isolation
+    needs: e2e-infrastructure-gate
+    if: needs.e2e-infrastructure-gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Select exact source SHA
+        id: source
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR_HEAD_SHA" ]; then source_sha="$PR_HEAD_SHA"; else source_sha="$EVENT_SHA"; fi
+          echo "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "Source SHA selected for build/test: $source_sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout the exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 1
+      - name: Setup Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Install app dependencies from the verified Bun lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/bun-install-attempt-${attempt}.log"
+            if bun install --frozen-lockfile --registry=https://registry.npmjs.org 2>&1 | tee "$log_file"; then
+              echo "Frozen-lockfile dependency installation succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests|rate.?limit' "$log_file"; then
+              echo "::error::Dependency installation failed for a non-rate-limit reason; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Package registry throttling::HTTP 429 persisted after three bounded attempts."
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "::warning::Package cache returned HTTP 429; retrying after ${delay}s (attempt ${attempt}/3)."
+            sleep "$delay"
+          done
+      - name: Run customer device, service-case and loyalty focused Vitest acceptance
+        run: bunx vitest run src/lib/customer-my-devices-export.test.ts src/components/CustomerMyDevicesPage.test.tsx src/components/CustomerServicePortal.test.tsx src/lib/customer-asset-service-request.test.ts src/lib/customer-service-portal.asset-service.test.ts src/components/CustomerLoyaltyWalletPage.test.tsx src/lib/customer-loyalty-wallet-export.test.ts src/components/StorefrontCustomerNav.test.tsx src/components/StorefrontCustomerHub.test.tsx src/components/CustomerRouteShell.test.tsx
+      - name: Install pinned Playwright runner outside the project lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.63.0
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/pw/node_modules/@playwright/test" node_modules/@playwright/test
+      - name: Install Chromium
+        run: "$RUNNER_TEMP/pw/node_modules/.bin/playwright install --with-deps chromium"
+      - name: Build exact SHA against the isolated E2E backend
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+        run: npm run build
+      - name: Launch the exact built application
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.E2E_SUPABASE_PUBLISHABLE_KEY }}
+          PORT: "4173"
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          npx vite preview --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/p2-e2e-preview.log" 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > "$RUNNER_TEMP/p2-e2e-preview.pid"
+          ready=0
+          for attempt in $(seq 1 45); do
+            status="$(curl --silent --connect-timeout 2 --max-time 5 --output "$RUNNER_TEMP/p2-e2e-home.html" --write-out '%{http_code}' http://127.0.0.1:4173/ || true)"
+            if [ "$status" = "200" ] && grep -q "الأغبري" "$RUNNER_TEMP/p2-e2e-home.html"; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/p2-e2e-preview.log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$RUNNER_TEMP/p2-e2e-preview.log"; exit 1; fi
+          echo "Built application is ready for source SHA $SOURCE_SHA."
+      - name: Run Playwright critical paths and tenant isolation
+        shell: bash
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_EMAIL_B: ${{ secrets.E2E_EMAIL_B }}
+          E2E_PASSWORD_B: ${{ secrets.E2E_PASSWORD_B }}
+          E2E_PHONE: ${{ secrets.E2E_PHONE }}
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: "$RUNNER_TEMP/pw/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list"
+      - name: Stop the local application
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/p2-e2e-preview.pid" ]; then kill "$(cat "$RUNNER_TEMP/p2-e2e-preview.pid")" >/dev/null 2>&1 || true; fi
+      - name: Upload Playwright traces, report, screenshots and server logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p2-playwright-${{ github.run_id }}-${{ steps.source.outputs.sha }}
+          path: |
+            playwright-report/
+            test-results/
+            ${{ runner.temp }}/p2-e2e-preview.log
+          if-no-files-found: ignore
+
+  public-ui-smoke:
+    name: Playwright public UI smoke (no external backend writes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+      - name: Setup Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Install app dependencies from the verified Bun lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/bun-install-attempt-${attempt}.log"
+            if bun install --frozen-lockfile --registry=https://registry.npmjs.org 2>&1 | tee "$log_file"; then
+              echo "Frozen-lockfile dependency installation succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests|rate.?limit' "$log_file"; then
+              echo "::error::Dependency installation failed for a non-rate-limit reason; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Package registry throttling::HTTP 429 persisted after three bounded attempts."
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "::warning::Package cache returned HTTP 429; retrying after ${delay}s (attempt ${attempt}/3)."
+            sleep "$delay"
+          done
+      - name: Run customer device history full-export UI acceptance
+        run: bunx vitest run src/components/CustomerMyDevicesPage.test.tsx
+      - name: Install pinned Playwright runner outside the project lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw-public" --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.63.0
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/pw-public/node_modules/@playwright/test" node_modules/@playwright/test
+      - name: Cache pinned Playwright Chromium
+        id: chromium-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-1.63.0-v1
+      - name: Install Chromium browser
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 8
+        run: "$RUNNER_TEMP/pw-public/node_modules/.bin/playwright install chromium"
+      - name: Verify Chromium OS dependencies and install only if missing
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_dir="$HOME/.cache/ms-playwright"
+          browser_bins="$(find "$browser_dir" -type f \( -name chrome -o -name chrome-headless-shell \) -perm -111 -print)"
+          if [ -z "$browser_bins" ]; then
+            echo "::error title=Chromium cache invalid::No executable Chromium browser was found in $browser_dir."
+            exit 1
+          fi
+          missing=""
+          while IFS= read -r browser; do
+            [ -n "$browser" ] || continue
+            ldd_output="$RUNNER_TEMP/chromium-ldd-$(basename "$browser").txt"
+            if ! ldd "$browser" > "$ldd_output" 2>&1; then
+              missing="${missing}${browser}: ldd failed; "
+              continue
+            fi
+            unresolved="$(awk '/not found/ { print $1 }' "$ldd_output" | paste -sd ',' -)"
+            if [ -n "$unresolved" ]; then
+              missing="${missing}${browser}: ${unresolved}; "
+            fi
+          done <<< "$browser_bins"
+          if [ -n "$missing" ]; then
+            echo "::warning title=Chromium system libraries missing::Installing OS packages only because ldd found unresolved libraries."
+            printf '%s\n' "$missing"
+            timeout 8m "$RUNNER_TEMP/pw-public/node_modules/.bin/playwright" install-deps chromium
+          else
+            echo "All linked system libraries for cached Chromium executables are present; skipped redundant apt package installation."
+          fi
+      - name: Build exact source with isolated non-routable placeholder configuration
+        env:
+          VITE_SUPABASE_URL: https://tfdwtuwkdddnzgyhcoyy.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          SUPABASE_URL: https://tfdwtuwkdddnzgyhcoyy.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+        run: npm run build
+      - name: Launch local build for no-write browser smoke
+        shell: bash
+        env:
+          SUPABASE_URL: https://tfdwtuwkdddnzgyhcoyy.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          PORT: "4173"
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          npx vite preview --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/p2-public-ui-preview.log" 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > "$RUNNER_TEMP/p2-public-ui-preview.pid"
+          ready=0
+          for attempt in $(seq 1 45); do
+            status="$(curl --silent --connect-timeout 2 --max-time 5 --output "$RUNNER_TEMP/p2-public-ui-home.html" --write-out '%{http_code}' http://127.0.0.1:4173/ || true)"
+            if [ "$status" = "200" ] && grep -q "الأغبري" "$RUNNER_TEMP/p2-public-ui-home.html"; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/p2-public-ui-preview.log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$RUNNER_TEMP/p2-public-ui-preview.log"; exit 1; fi
+          echo "Exact source SHA: $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Launch Vite source server for component-only price visibility harness
+        shell: bash
+        env:
+          VITE_SUPABASE_URL: https://tfdwtuwkdddnzgyhcoyy.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+        run: |
+          set -euo pipefail
+          bun run dev -- --host 127.0.0.1 --port 5174 > "$RUNNER_TEMP/p2-price-fixture-vite.log" 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > "$RUNNER_TEMP/p2-price-fixture-vite.pid"
+          ready=0
+          for attempt in $(seq 1 45); do
+            status="$(curl --silent --connect-timeout 2 --max-time 5 --output "$RUNNER_TEMP/p2-price-fixture.html" --write-out '%{http_code}' http://127.0.0.1:5174/e2e/fixtures/storefront-price-visibility.html || true)"
+            if [ "$status" = "200" ] && grep -q "storefront-price-visibility-harness.tsx" "$RUNNER_TEMP/p2-price-fixture.html"; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat "$RUNNER_TEMP/p2-price-fixture-vite.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/p2-price-fixture-vite.log"
+            exit 1
+          fi
+          echo "Vite-only component harness is ready at 127.0.0.1:5174; backend hostname is non-routable."
+      - name: Run read-only public Storefront browser assertions
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_PRICE_FIXTURE_BASE_URL: http://127.0.0.1:5174
+          E2E_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: "$RUNNER_TEMP/pw-public/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/public-storefront-smoke.spec.ts e2e/storefront-price-visibility.spec.ts e2e/finance-reconciliation-retry-storage.spec.ts"
+      - name: Record narrow proof boundary
+        if: always()
+        run: |
+          {
+            echo "## Public UI browser proof boundary"
+            echo
+            echo "- This job uses Chromium against a local build and aborts requests to the non-routable placeholder Supabase hostname."
+            echo "- It performs no login, database mutation, order submission, or cross-tenant assertion."
+            echo "- These checks exercise the built Nitro output through Vite preview and do not establish Bolt, hosted database, or production runtime acceptance."
+            echo "- It cannot substitute for the separately gated authenticated customer-order and tenant-isolation workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop the local application
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/p2-public-ui-preview.pid" ]; then kill "$(cat "$RUNNER_TEMP/p2-public-ui-preview.pid")" >/dev/null 2>&1 || true; fi
+          if [ -f "$RUNNER_TEMP/p2-price-fixture-vite.pid" ]; then kill "$(cat "$RUNNER_TEMP/p2-price-fixture-vite.pid")" >/dev/null 2>&1 || true; fi
+      - name: Upload public UI smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p2-public-ui-smoke-${{ github.run_id }}-${{ github.sha }}
+          path: |
+            playwright-report/
+            test-results/
+            ${{ runner.temp }}/p2-public-ui-preview.log
+            ${{ runner.temp }}/p2-price-fixture-vite.log
+          if-no-files-found: ignore
+
+
+  browser-local-tenant-paths:
+    name: Playwright local Supabase order persistence and tenant isolation
+    # Independent local PG17 acceptance must not wait for or be skipped by public UI smoke.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Select exact source SHA
+        id: source
+        shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PR_HEAD_SHA" ]; then source_sha="$PR_HEAD_SHA"; else source_sha="$EVENT_SHA"; fi
+          echo "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
+          echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
+          echo "## Local authenticated E2E source SHA: $source_sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout exact tested source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          fetch-depth: 1
+      - name: Setup Node 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Install app dependencies from the verified Bun lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/bun-install-attempt-${attempt}.log"
+            if bun install --frozen-lockfile --registry=https://registry.npmjs.org 2>&1 | tee "$log_file"; then
+              echo "Frozen-lockfile dependency installation succeeded on attempt ${attempt}."
+              exit 0
+            fi
+            if ! grep -Eiq '429|Too Many Requests|rate.?limit' "$log_file"; then
+              echo "::error::Dependency installation failed for a non-rate-limit reason; not retrying."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Package registry throttling::HTTP 429 persisted after three bounded attempts."
+              exit 1
+            fi
+            delay=$((attempt * 20))
+            echo "::warning::Package cache returned HTTP 429; retrying after ${delay}s (attempt ${attempt}/3)."
+            sleep "$delay"
+          done
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359
+        with:
+          version: 2.84.2
+      - name: Install pinned Playwright runner outside the project lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw-local" --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.63.0
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/pw-local/node_modules/@playwright/test" node_modules/@playwright/test
+      - name: Strict TypeScript check for isolated Playwright acceptance
+        run: bunx tsc --noEmit -p tsconfig.p2-e2e-typecheck.json
+      - name: Cache pinned Playwright Chromium
+        id: chromium-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-1.63.0-v1
+      - name: Install Chromium browser
+        if: steps.chromium-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 8
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright install chromium"
+      - name: Verify Chromium OS dependencies and install only if missing
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_dir="$HOME/.cache/ms-playwright"
+          browser_bins="$(find "$browser_dir" -type f \( -name chrome -o -name chrome-headless-shell \) -perm -111 -print)"
+          if [ -z "$browser_bins" ]; then
+            echo "::error title=Chromium cache invalid::No executable Chromium browser was found in $browser_dir."
+            exit 1
+          fi
+          missing=""
+          while IFS= read -r browser; do
+            [ -n "$browser" ] || continue
+            ldd_output="$RUNNER_TEMP/chromium-ldd-$(basename "$browser").txt"
+            if ! ldd "$browser" > "$ldd_output" 2>&1; then
+              missing="${missing}${browser}: ldd failed; "
+              continue
+            fi
+            unresolved="$(awk '/not found/ { print $1 }' "$ldd_output" | paste -sd ',' -)"
+            if [ -n "$unresolved" ]; then
+              missing="${missing}${browser}: ${unresolved}; "
+            fi
+          done <<< "$browser_bins"
+          if [ -n "$missing" ]; then
+            echo "::warning title=Chromium system libraries missing::Installing OS packages only because ldd found unresolved libraries."
+            printf '%s\n' "$missing"
+            timeout 8m "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright" install-deps chromium
+          else
+            echo "All linked system libraries for cached Chromium executables are present; skipped redundant apt package installation."
+          fi
+      - name: Verify local-only container runtime
+        run: docker info
+      - name: Prepare isolated migration copy for order and tenant acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          local_project="$RUNNER_TEMP/p2-local-supabase"
+          mkdir -p "$local_project/supabase"
+          cp -R supabase/. "$local_project/supabase/"
+          test -f "$local_project/supabase/config.toml"
+          test -d "$local_project/supabase/migrations"
+          sed -i '1s/.*/project_id = "p2-local-e2e"/' "$local_project/supabase/config.toml"
+          # Allocate DB and shadow ports dynamically: fixed host ports can collide with concurrent local test stacks.
+          read -r db_port shadow_port < <(node -e 'const net=require("node:net");const servers=[net.createServer(),net.createServer()];Promise.all(servers.map((server)=>new Promise((resolve)=>server.listen(0,"127.0.0.1",()=>resolve(server.address().port))))).then((ports)=>{console.log(ports.join(" "));servers.forEach((server)=>server.close());});')
+          test -n "$db_port" && test -n "$shadow_port" && test "$db_port" != "$shadow_port"
+          sed -i "/^\[db\]$/a port = ${db_port}\nshadow_port = ${shadow_port}" "$local_project/supabase/config.toml"
+          grep -q "^port = ${db_port}$" "$local_project/supabase/config.toml"
+          grep -q "^shadow_port = ${shadow_port}$" "$local_project/supabase/config.toml"
+          echo "- Allocated local PostgreSQL ports dynamically for this run (database $db_port, shadow $shadow_port) to prevent runner port collisions." >> "$GITHUB_STEP_SUMMARY"
+          test -f "$local_project/supabase/migrations/20261018100000_product_image_storage.sql"
+          node scripts/prepare-p2-local-storage-migrations.mjs "$local_project/supabase/migrations"
+          {
+            echo "## Local order, tenant and product-image Storage migration boundary"
+            echo "- All repository migrations are applied to a disposable local PostgreSQL 17/Supabase stack; the three historical product-image policy/grant migrations are adapted only in this temporary copy because storage.objects is platform-owned."
+            echo "- The temporary copy retains the real product-images bucket, public-read mode, WebP-only MIME type and 8 MiB limit; committed migrations and hosted database policy state remain unchanged."
+            echo "- The actual storage-api and imgproxy services are exercised; direct authenticated writes must be denied while the shared handler uploads via the server-only service-role client. Edge Runtime remains excluded."
+            echo "- No hosted Supabase project, remote migration, production secret or production write is used."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Authenticate read-only to GHCR for isolated Supabase images
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          echo "Read-only GHCR authentication succeeded for isolated test image pulls." >> "$GITHUB_STEP_SUMMARY"
+      - name: Start isolated local Supabase services including Storage API and imgproxy
+        timeout-minutes: 13
+        shell: bash
+        run: |
+          # Use the deliberately isolated migration copy prepared in the previous step, not the repository root.
+          # Storage API and imgproxy are required to prove object lifecycle. Edge Runtime remains excluded:
+          # the actual shared upload handler is executed in-process against these local services.
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          test "$(sed -n '1p' supabase/config.toml)" = 'project_id = "p2-local-e2e"'
+          test -f supabase/migrations/20261018100000_product_image_storage.sql
+          registry=ghcr.io
+          for attempt in 1 2 3; do
+            log_file="$RUNNER_TEMP/p2-supabase-start-attempt-${attempt}.log"
+            echo "Starting isolated Supabase services (attempt ${attempt}/3; registry=$registry)."
+            if SUPABASE_INTERNAL_IMAGE_REGISTRY="$registry" timeout 210s supabase start --exclude realtime,studio,edge-runtime,logflare,vector,supavisor,mailpit,postgres-meta --ignore-health-check 2>&1 | tee "$log_file"; then
+              echo "Isolated Supabase services started on attempt ${attempt} using $registry." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if ! grep -Eiq 'toomanyrequests|429[[:space:]]+Too Many Requests|rate.limit' "$log_file"; then
+              echo "::error title=Local Supabase startup failed::Non-retryable error; see startup log above."
+              exit 1
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error title=Local Supabase image pull exhausted retries::Rate limiting persisted across GHCR and official Docker Hub fallback."
+              exit 1
+            fi
+            echo "::warning::Registry image pull was throttled; stopping the partial local stack before bounded fallback."
+            supabase stop --no-backup >/dev/null 2>&1 || true
+            if [ "$registry" = "ghcr.io" ]; then
+              registry=docker.io
+              echo "Switching Supabase internal images to the official Docker Hub mirror." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            sleep $((attempt * 15))
+          done
+      - name: Apply repository migrations to local PostgreSQL 17
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          timeout 12m supabase db reset --local
+      - name: Export local Supabase environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/p2-local-supabase"
+          supabase status -o env \
+            --override-name api.url=SUPABASE_URL \
+            --override-name auth.anon_key=SUPABASE_PUBLISHABLE_KEY \
+            --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+            --override-name db.url=TEST_DATABASE_URL | \
+            sed -E 's/^([A-Za-z_][A-Za-z0-9_]*)="(.*)"$/\1=\2/' >> "$GITHUB_ENV"
+      - name: Test tenant-scoped product/customer snapshot application on a disposable PostgreSQL 17 database
+        run: node scripts/test-admin-import-snapshot-application.mjs
+      - name: Create ephemeral local users and tenant fixtures
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/seed-p2-local-playwright.mjs
+      - name: Test Customer 360 order history keyset pages, stable cursor order and tenant authorization on PostgreSQL 17
+        run: node scripts/test-customer360-order-history-pagination.mjs
+      - name: Test customer interaction history keyset pages, stable cursor order and tenant authorization on PostgreSQL 17
+        run: node scripts/test-customer-interaction-history-pagination.mjs
+      - name: Test privacy-safe runtime error logging, tenant isolation and audited triage on PostgreSQL 17
+        run: node scripts/test-runtime-error-log.mjs
+      - name: Test tenant-safe claim evidence raw drill-down on local PostgreSQL 17
+        run: node scripts/test-claim-evidence-drilldown.mjs
+      - name: Test customer amendment exact replay and financial-field rejection on local PostgreSQL 17
+        run: node scripts/test-customer-order-amendment-replay.mjs
+      - name: Test customer asset atomic replacement, SHA-256 fingerprint, concurrent replay, tenant isolation and immutable event guard on PostgreSQL 17
+        run: node scripts/test-customer-asset-replacement.mjs
+      - name: Test server authorization capability registry and six-role legacy parity
+        run: node scripts/test-authorization-capability-registry.mjs
+      - name: Test immutable decision snapshot, append-only event, idempotency and legacy RPC denial on PostgreSQL 17
+        run: node scripts/test-decision-outcome-snapshot-required.mjs
+      - name: Test task-quality review manager/admin authorization, tenant isolation, idempotency and append-only audit on PostgreSQL 17
+        run: node scripts/test-task-quality-review-authorization.mjs
+      - name: Test evidence-backed outcome learning Candidate v2, immutable history and Maker/Checker on PostgreSQL 17
+        run: node scripts/test-decision-policy-learning-candidate.mjs
+      - name: Test RBAC V2 inventory adjustment and independent stock-count capability enforcement
+        run: node scripts/test-inventory-adjustment-v2-authorization.mjs
+      - name: Test product-image upload handler against the actual local Supabase Storage API
+        env:
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          PRODUCT_IMAGE_STORAGE_PROOF_PATH: ${{ runner.temp }}/product-image-storage-proof.json
+        run: bun scripts/test-product-image-storage.ts
+      - name: Test local endpoint guard allow and deny cases
+        run: node scripts/test-local-endpoint-guard.mjs
+      - name: Test customer receivable identity, same-name separation, tenant FK, accountant access and customer denial
+        run: node scripts/test-customer-receivable-aging-identity.mjs
+      - name: Test atomic price grid writes, rollback, audit and stale-writer race
+        run: node scripts/test-price-grid-atomicity.mjs
+      - name: Test tenant-safe category subtree archival and create/product race locks on local PostgreSQL 17
+        run: node scripts/test-admin-catalog-category-hierarchy.mjs
+      - name: Test cash-expense source posting, idempotency and void/post concurrency
+        run: node scripts/test-cash-expense-journal-posting.mjs
+      - name: Test source-backed operating expense commitments, Storage evidence, maker/checker and forecast settlement on PostgreSQL 17
+        run: node scripts/test-cash-expense-commitments.mjs
+      - name: Test tenant-scoped supplier invoice full-register search, Arabic normalization, pagination and finance authorization
+        run: node scripts/test-supplier-invoice-workspace-search.mjs
+      - name: Test purchase receipt source-linked accounting draft, independent posting and restrictions
+        run: node scripts/test-purchase-receipt-accounting.mjs
+
+      - name: Test supplier invoice three-way matching, independent variance review and accounting handoff
+        run: node scripts/test-supplier-invoice-three-way-accounting.mjs
+
+      # Keep P2's reservation/lot acceptance ahead of the independent gross-margin
+      # projection test so a failure in that later suite cannot skip FEFO proof.
+      - name: Test FEFO reservation expiry, reallocation, shortage/excess repair and shipment settlement
+        run: node scripts/test-inventory-batch-fefo.mjs
+      - name: Test product gross margin from exact receipt-rooted FEFO sale batches on PostgreSQL 17
+        run: node scripts/test-product-gross-margin-batch-cogs.mjs
+      - name: Test Onyx reconciliation restores exact FEFO batch lots after positive and negative adjustments
+        run: node scripts/test-onyx-inventory-reconciliation-batch-manifest.mjs
+      - name: Test verified business-health supplier payable activity authorization, reconciliation and read-only behavior on PostgreSQL 17
+        run: node scripts/test-business-health-supplier-payable-activity.mjs
+      - name: Test verified storefront product review lifecycle and tenant isolation
+        run: node scripts/test-storefront-product-reviews.mjs
+      - name: Test storefront product questions, moderation and tenant isolation
+        run: node scripts/test-storefront-product-questions.mjs
+      - name: Build exact source against local Supabase
+        shell: bash
+        run: |
+          set -euo pipefail
+          # This opt-in is scoped to the local-only CI build. The browser client then permits loopback only.
+          export VITE_LOCAL_SUPABASE_E2E=1
+          export VITE_SUPABASE_URL="$SUPABASE_URL"
+          export VITE_SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          export SUPABASE_URL="$SUPABASE_URL"
+          export SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          npm run build
+      - name: Launch exact built source against local Supabase
+        shell: bash
+        env:
+          PORT: "4173"
+        run: |
+          set -euo pipefail
+          export SUPABASE_URL="$SUPABASE_URL"
+          export SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          npx vite preview --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/p2-local-e2e-preview.log" 2>&1 &
+          server_pid=$!
+          echo "$server_pid" > "$RUNNER_TEMP/p2-local-e2e-preview.pid"
+          ready=0
+          for attempt in $(seq 1 60); do
+            status="$(curl --silent --connect-timeout 2 --max-time 5 --output "$RUNNER_TEMP/p2-local-e2e-home.html" --write-out '%{http_code}' http://127.0.0.1:4173/ || true)"
+            if [ "$status" = "200" ] && grep -q "الأغبري" "$RUNNER_TEMP/p2-local-e2e-home.html"; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/p2-local-e2e-preview.log"; exit 1; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat "$RUNNER_TEMP/p2-local-e2e-preview.log"; exit 1; fi
+          echo "Built app ready; local-only Supabase URL host: $(node -e 'console.log(new URL(process.env.SUPABASE_URL).hostname)')" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run authenticated order persistence and cross-tenant denial in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/critical-path.spec.ts"
+      - name: Test unified import file and worksheet recovery in Chromium
+        timeout-minutes: 8
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/unified-import-center.spec.ts"
+      - name: Run warehouse stock-count XLSX download acceptance in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/stock-count-xlsx.spec.ts"
+      - name: Run persistent admin runtime error capture and triage in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/admin-error-log.spec.ts"
+      - name: Run purchase-orders XLSX download acceptance in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/purchase-orders-xlsx.spec.ts"
+      - name: Prove checkout replay after a committed response is lost
+        timeout-minutes: 12
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/checkout-lost-response-replay.spec.ts"
+      - name: Run customer return request, review, receipt and credit memo in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/customer-return-workflow.spec.ts"
+      - name: Run audited Onyx order XLSX export in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/onyx-order-export.spec.ts"
+      - name: Prove profile Auth A-to-B session and tenant isolation in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/profile-session-isolation.spec.ts"
+      - name: Prove customer asset service request, lost-ack idempotency and foreign-tenant RLS denial in Chromium
+        timeout-minutes: 8
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/customer-asset-service-request.spec.ts"
+      - name: Run finance document and operational-task print acceptance in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/finance-task-print.spec.ts"
+      - name: Run customer-manager authorization, financial privacy and audit acceptance in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/customer-manager-authorization.spec.ts"
+      - name: Seed P1 local device-session fixtures when the session acceptance suite is present
+        if: ${{ hashFiles('e2e/device-session-management.spec.ts') != '' && hashFiles('scripts/seed-p1-device-session-playwright.mjs') != '' }}
+        env:
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: node scripts/seed-p1-device-session-playwright.mjs
+      - name: Run central device-session authorization and immediate-revocation Chromium acceptance
+        if: ${{ hashFiles('e2e/device-session-management.spec.ts') != '' && hashFiles('scripts/seed-p1-device-session-playwright.mjs') != '' }}
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/device-session-management.spec.ts"
+      - name: Prove manager edits and reloads all four product prices in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          E2E_PROOF_PATH: ${{ runner.temp }}/admin-product-tier-price-editor-browser-proof.json
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/admin-product-price-edit.spec.ts"
+      - name: Prove manager product-image primary/gallery upload, retry, limits and tenant isolation in Chromium
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          PRODUCT_IMAGE_UI_PROOF_PATH: ${{ runner.temp }}/product-image-ui-browser-proof.json
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/product-image-upload-admin.spec.ts"
+      - name: Test admin access matrix responsive coverage and admin-only visibility
+        timeout-minutes: 8
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          E2E_PROOF_PATH: ${{ runner.temp }}/admin-access-matrix-browser-proof.json
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/admin-access-matrix-browser.spec.ts"
+      - name: Test category roles, price and stock privacy, search, history and archive lifecycle in Chromium
+        timeout-minutes: 8
+        env:
+          E2E_BASE_URL: http://127.0.0.1:4173
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          E2E_PROOF_PATH: ${{ runner.temp }}/admin-category-tree-browser-proof.json
+          TEST_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: "$RUNNER_TEMP/pw-local/node_modules/.bin/playwright test --config=playwright.config.ts --reporter=list e2e/admin-category-tree.spec.ts"
+      - name: Test AI prompt lifecycle, four-eyes, tenant isolation and append-only audit
+        run: node scripts/test-ai-prompt-governance.mjs
+      # This acceptance creates a second legitimate receipt for the shared E2E customer.
+      # Keep it after the finance-print browser journey; do not weaken the browser's single-receipt retry assertion.
+      - name: Test APP_ONLY, ONYX and MUTAKAMEL customer financial source cutovers, Maker/Checker and no-ledger-fallback on PostgreSQL 17
+        run: node scripts/test-customer-financial-source-routing.mjs
+      - name: Verify exact-SHA Chromium and Storage acceptance proofs
+        env:
+          E2E_SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          TEST_DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          PRODUCT_IMAGE_STORAGE_PROOF_PATH: ${{ runner.temp }}/product-image-storage-proof.json
+          PRODUCT_IMAGE_UI_PROOF_PATH: ${{ runner.temp }}/product-image-ui-browser-proof.json
+          E2E_PRICE_PROOF_PATH: ${{ runner.temp }}/admin-product-tier-price-editor-browser-proof.json
+          E2E_CATEGORY_PROOF_PATH: ${{ runner.temp }}/admin-category-tree-browser-proof.json
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFile, writeFile } from "node:fs/promises";
+          import postgres from "postgres";
+
+          const expectedSha = process.env.E2E_SOURCE_SHA;
+          assert.ok(expectedSha && /^[0-9a-f]{40}$/.test(expectedSha), "Exact tested source SHA is required.");
+          const databaseUrl = process.env.TEST_DATABASE_URL;
+          assert.ok(databaseUrl, "Local TEST_DATABASE_URL is required for PostgreSQL-version proof.");
+          const parsedDatabaseUrl = new URL(databaseUrl);
+          assert.ok(["localhost", "127.0.0.1", "::1"].includes(parsedDatabaseUrl.hostname), "PostgreSQL proof must target loopback only.");
+          assert.ok(parsedDatabaseUrl.port && parsedDatabaseUrl.port !== "5432" && parsedDatabaseUrl.port !== "6543", "PostgreSQL proof must target the isolated Supabase port.");
+
+          const sql = postgres(databaseUrl, { max: 1, connect_timeout: 5, idle_timeout: 1, prepare: false });
+          let postgresVersion;
+          try {
+            const rows = await sql.unsafe("select current_setting('server_version_num')::integer as version_num, current_setting('server_version') as server_version");
+            const major = Math.floor(Number(rows[0]?.version_num) / 10000);
+            postgresVersion = { major, serverVersion: String(rows[0]?.server_version ?? "unknown") };
+            assert.equal(major, 17, "The isolated Storage acceptance stack must run PostgreSQL 17.");
+          } finally {
+            await sql.end({ timeout: 2 });
+          }
+
+          const readProof = async (path, label) => {
+            try { return JSON.parse(await readFile(path, "utf8")); }
+            catch (error) { throw new Error(label + " proof is missing or invalid: " + error.message); }
+          };
+          const storagePath = process.env.PRODUCT_IMAGE_STORAGE_PROOF_PATH;
+          const storage = await readProof(storagePath, "Product-image Storage");
+          const prices = await readProof(process.env.E2E_PRICE_PROOF_PATH, "Product tier-price Chromium");
+          const imageUi = await readProof(process.env.PRODUCT_IMAGE_UI_PROOF_PATH, "Product-image admin UI Chromium");
+
+          assert.equal(storage.result, "PASS", "Storage proof must be PASS.");
+          assert.equal(storage.sourceSha, expectedSha, "Storage proof must match the exact tested SHA.");
+          assert.equal(storage.environment, "disposable-local-supabase-postgresql-17-only");
+          assert.equal(storage.noProductionWrites, true);
+          assert.equal(storage.hostedSupabaseUsed, false);
+          assert.equal(storage.edgeRuntimeDeployed, false);
+          assert.deepEqual(new Set(storage.assertions), new Set([
+            "bucket-is-public-and-restricted-to-webp-8mib",
+            "authenticated-manager-cannot-write-storage-directly",
+            "storage-api-rejects-non-webp-mime",
+            "storage-api-enforces-eight-mib-object-limit",
+            "edge-handler-uploads-through-service-role-and-links-via-manager-rpc",
+            "public-object-read-works-without-authentication",
+            "stale-image-link-rolls-back-object-upload",
+            "unlink-removes-database-reference-before-object-cleanup",
+          ]), "Storage proof must contain every required integration assertion.");
+
+          assert.equal(prices.result, "PASS", "Price-editor proof must be PASS.");
+          assert.equal(prices.browserResult, "BROWSER_PROVEN");
+          assert.equal(prices.sourceSha, expectedSha, "Price-editor proof must match the exact tested SHA.");
+          assert.equal(prices.environment, "isolated-local-supabase-postgresql-17");
+          assert.equal(prices.noProductionWrites, true);
+          assert.deepEqual(new Set(prices.tiers), new Set(["base", "vip", "wholesale", "retail"]));
+          assert.equal(prices.reopenedFromServerAndConfirmed, true);
+          assert.equal(prices.fixtureRestoredAndReopened, true);
+          assert.deepEqual(prices.browserRuntimeErrors, []);
+
+          assert.equal(imageUi.result, "PASS", "Product-image UI proof must be PASS.");
+          assert.equal(imageUi.browserResult, "BROWSER_PROVEN");
+          assert.equal(imageUi.sourceSha, expectedSha, "Product-image UI proof must match the exact tested SHA.");
+          assert.equal(imageUi.environment, "disposable-local-supabase-postgresql-17-and-real-storage-api");
+          assert.equal(imageUi.route, "/admin/products");
+          assert.equal(imageUi.noProductionWrites, true);
+          assert.equal(imageUi.cleanup?.completed, true);
+          assert.equal(imageUi.checks?.managerAuthenticatedBrowserJourney, true);
+          assert.equal(imageUi.checks?.primaryAndGalleryPlacement, true);
+          assert.equal(imageUi.checks?.failedGalleryRetryOnly, true);
+          assert.equal(imageUi.checks?.successfulPrimaryWasNotUploadedAgain, true);
+          assert.equal(imageUi.checks?.persistedMediaSurvivedBrowserReload, true);
+          assert.equal(imageUi.checks?.galleryLimitVisibleAndBlockedInUi, true);
+          assert.equal(imageUi.checks?.galleryLimitEightEnforcedByPostgresAndHandler, true);
+          assert.equal(imageUi.checks?.ninthGalleryObjectCleanedAfterDenial, true);
+          assert.equal(imageUi.checks?.crossTenantProductUploadDenied, true);
+          assert.equal(imageUi.checks?.customerUploadDenied, true);
+          assert.equal(imageUi.checks?.storageApiWasRealLocalSupabase, true);
+          assert.equal(imageUi.checks?.finalGalleryCountBeforeCleanup, 8);
+          assert.deepEqual(imageUi.checks?.browserRuntimeErrors, []);
+
+          const category = await readProof(process.env.E2E_CATEGORY_PROOF_PATH, "Admin category-tree Chromium");
+          assert.equal(category.result, "PASS");
+          assert.equal(category.browserResult, "BROWSER_PROVEN");
+          assert.equal(category.sourceSha, expectedSha, "Category-tree proof must match the exact tested SHA.");
+          assert.equal(category.environment, "disposable-local-supabase-postgresql-17-only");
+          assert.equal(category.route, "/admin/categories");
+          assert.equal(category.role, "manager");
+          assert.equal(category.rootCategory?.persistedAndReloaded, true);
+          assert.equal(category.childCategory?.parentContextCreation, true);
+          assert.equal(category.childCategory?.persistedParentId, category.rootCategory?.id);
+          assert.equal(category.serverBackedParentAndPathAfterReload, true);
+          assert.equal(category.deepLinkRestoredAfterReload, true);
+          assert.equal(category.expandCollapseWithoutChangingRelationship, true);
+          assert.equal(category.directChildrenTabVerified, true);
+          assert.equal(category.roleChecks?.staffCanOpenCategories, true);
+          assert.equal(category.roleChecks?.staffCannotCreateOrRenameOrArchive, true);
+          assert.equal(category.roleChecks?.staffBasePriceHidden, true);
+          assert.equal(category.roleChecks?.staffInventoryVisible, true);
+          assert.equal(category.roleChecks?.customerDirectRouteDenied, true);
+          assert.equal(category.categoryNavigation?.searchPreservesParentContext, true);
+          assert.equal(category.categoryNavigation?.browserBackRestoresSelection, true);
+          assert.equal(category.categoryNavigation?.archiveRestoreRoundTrip, true);
+          assert.equal(category.priceInventoryProjection?.managerBasePriceVisible, true);
+          assert.equal(category.priceInventoryProjection?.staffBasePriceHidden, true);
+          assert.equal(category.priceInventoryProjection?.staffQuantityOnHandVisible, true);
+          assert.equal(category.priceInventoryProjection?.fixtureProductRestored, true);
+          assert.equal(category.noProductionWrites, true);
+          assert.deepEqual(category.browserRuntimeErrors, []);
+          assert.deepEqual(
+            category.viewportChecks.map(({ width, documentScrollWidth, viewportWidth }) => ({ width, fits: documentScrollWidth <= viewportWidth })),
+            [{ width: 360, fits: true }, { width: 1280, fits: true }],
+            "Category tree must not introduce page-level horizontal overflow at mobile or desktop widths.",
+          );
+
+          storage.postgresVersion = postgresVersion;
+          await writeFile(storagePath, JSON.stringify(storage, null, 2) + "\n", "utf8");
+          console.log("EXACT_SHA_P2_PROOFS_PASS " + expectedSha + ": PostgreSQL 17, Storage, product-image admin UI, four-tier price editor and authenticated category-tree Chromium acceptance.");
+          NODE
+
+      - name: Record proof boundary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo
+            echo "### Authenticated local E2E proof boundary"
+            echo "- This job uses a fresh local Supabase stack, local PostgreSQL 17, two transient confirmed users in distinct organizations, and synthetic catalogue/stock fixtures only."
+            echo "- It proves the exact checked-out SHA's browser order path and cross-tenant denial only if the Playwright test step passes."
+            echo "- It proves manager stock-count XLSX download/parse, saved-line parity, internal-ID/cost exclusion, and ordinary-customer route denial only if stock-count-xlsx.spec.ts passes."
+            echo "- It proves authenticated category parent/child creation through the mounted /admin/categories route, server-refetched parent_id, deep-link reload, expand/collapse, child listing, and 360px/1280px overflow checks only if the category-tree Chromium step and its exact-SHA proof verifier pass."
+            echo "- It proves manager purchase-order create via tenant-scoped RPC and three-sheet XLSX download/parse, unknown-cost blank parity, formula-text escaping, internal-ID exclusion, and ordinary-customer denial only if purchase-orders-xlsx.spec.ts passes."
+            echo "- It also proves the manager order-detail -> server audit RPC -> 27-column XLSX download only if the dedicated Onyx export browser step passes."
+            echo "- It proves finance invoice/statement/credit-memo and operational task printing by role only if finance-task-print.spec.ts completes; customer print UI must remain absent."
+            echo "- It proves customer-manager directory privacy, audited tier/status changes, activation invitation, restricted direct routes, and negative RPC/table-read boundaries only if customer-manager-authorization.spec.ts completes."
+            echo "- Server-backed multi-device inventory and individually revocable sessions are not covered by this UI/browser acceptance."
+            echo "- Product-image Storage is proven only if the isolated local Storage API integration script passes: bucket configuration, direct authenticated-write denial, WebP/8 MiB restrictions, service-role upload through the shared handler, public read, stale-link cleanup and unlink."
+            echo "- Product-image admin UI is proven only if the exact-SHA Chromium step and proof verifier pass: manager primary/gallery placement, retry-only-failed behavior, persisted reload, eight-image cap, foreign-tenant denial and customer-role denial against real local Storage. The shared handler runs in-process; Supabase Edge Runtime itself is not deployed or invoked."
+            echo "- No hosted Supabase project, production secret, remote migration, or production write is used."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Capture local Supabase diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          set +e
+          output="$RUNNER_TEMP/p2-local-supabase-diagnostics.log"
+          : > "$output"
+          echo "=== Isolated local Supabase container status ===" >> "$output"
+          docker ps -a --format '{{.Names}} {{.Status}}' | grep -F 'p2-local-e2e' >> "$output" || true
+          while IFS= read -r container; do
+            [ -n "$container" ] || continue
+            echo "=== Recent diagnostic lines: $container ===" >> "$output"
+            docker logs --since 15m --tail 500 "$container" 2>&1 |
+              grep -Ei 'error|warn|timeout|deadlock|lock|cancel|terminat|connection|pool|postgres|postgrest|upstream|statement|SQLSTATE' |
+              sed -E 's/(Bearer )[A-Za-z0-9._-]+/\1[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[JWT_REDACTED]/g' |
+              tail -n 350 >> "$output" || true
+          done < <(docker ps -a --format '{{.Names}}' | grep -F 'p2-local-e2e' || true)
+          cat "$output" >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop local application and Supabase
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/p2-local-e2e-preview.pid" ]; then kill "$(cat "$RUNNER_TEMP/p2-local-e2e-preview.pid")" >/dev/null 2>&1 || true; fi
+          if [ -d "$RUNNER_TEMP/p2-local-supabase" ]; then (cd "$RUNNER_TEMP/p2-local-supabase" && supabase stop --no-backup >/dev/null 2>&1) || true; fi
+      - name: Upload authenticated E2E traces, report and server log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p2-local-authenticated-e2e-${{ github.run_id }}-${{ steps.source.outputs.sha }}
+          path: |
+            playwright-report/
+            test-results/
+            ${{ runner.temp }}/p2-local-e2e-preview.log
+            ${{ runner.temp }}/admin-product-tier-price-editor-browser-proof.json
+            ${{ runner.temp }}/admin-category-tree-browser-proof.json
+            ${{ runner.temp }}/product-image-storage-proof.json
+            ${{ runner.temp }}/product-image-ui-browser-proof.json
+            ${{ runner.temp }}/p2-local-supabase-diagnostics.log
+          if-no-files-found: ignore

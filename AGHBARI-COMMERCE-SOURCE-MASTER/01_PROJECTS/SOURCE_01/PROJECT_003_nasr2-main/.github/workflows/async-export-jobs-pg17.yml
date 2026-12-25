@@ -1,0 +1,75 @@
+name: Async export jobs PostgreSQL 17 acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261020240000_async_export_jobs.sql"
+      - "scripts/test-async-export-jobs.mjs"
+      - ".github/workflows/async-export-jobs-pg17.yml"
+      - "bun.lock"
+      - "package.json"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261020240000_async_export_jobs.sql"
+      - "scripts/test-async-export-jobs.mjs"
+      - ".github/workflows/async-export-jobs-pg17.yml"
+      - "bun.lock"
+      - "package.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  async-export-postgres17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aghbari_test
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: aghbari_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aghbari_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Install Bun for frozen-lockfile verification
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+      - name: Verify frozen dependency lockfile
+        run: bun install --frozen-lockfile --registry=https://registry.npmjs.org --dry-run
+      - name: Use Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install dependencies from the verified lockfile
+        run: bun install --frozen-lockfile --registry=https://registry.npmjs.org
+      - name: Apply all migrations and run current PostgreSQL acceptance suite
+        run: npm run test:db
+      - name: Generate exact-head PostgreSQL 17 public RPC/function inventory
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/generate-public-rpc-contract-inventory.mjs | tee /tmp/public-rpc-contract-inventory.md
+          grep -Eq '^RPC_INVENTORY_SUMMARY functions=[0-9]+ matched=[0-9]+ unmatched=0 migration_files=[0-9]+$' /tmp/public-rpc-contract-inventory.md
+      - name: Upload exact-head public RPC/function inventory artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-rpc-function-inventory-${{ github.sha }}
+          path: /tmp/public-rpc-contract-inventory.md
+          if-no-files-found: error
+      - name: Verify async export idempotency, worker race, stale lease and expiry on PostgreSQL 17
+        run: node scripts/test-async-export-jobs.mjs
+      - name: Verify import request-key concurrency, payload conflict and direct-table denial on PostgreSQL 17
+        run: node scripts/test-import-job-idempotency.mjs

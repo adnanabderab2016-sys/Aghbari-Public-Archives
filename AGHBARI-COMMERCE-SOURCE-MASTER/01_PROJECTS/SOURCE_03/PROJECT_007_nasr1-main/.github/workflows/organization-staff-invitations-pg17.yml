@@ -1,0 +1,70 @@
+name: Organization Staff Invitations PostgreSQL 17 Acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261208012000_organization_staff_invitations.sql"
+      - "supabase/tests/organization_staff_invitations_acceptance.sql"
+      - ".github/workflows/organization-staff-invitations-pg17.yml"
+      - "src/lib/organization-staff-invitations.ts"
+      - "src/lib/organization-staff-invitations.test.ts"
+      - "src/components/OrganizationStaffInvitations.tsx"
+      - "src/components/OrganizationStaffInvitations.test.tsx"
+      - "src/components/StaffInvitationActivationPage.tsx"
+      - "src/components/StaffInvitationActivationPage.test.tsx"
+      - "src/routes/staff.activate.$token.tsx"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261208012000_organization_staff_invitations.sql"
+      - "supabase/tests/organization_staff_invitations_acceptance.sql"
+      - ".github/workflows/organization-staff-invitations-pg17.yml"
+      - "src/lib/organization-staff-invitations.ts"
+      - "src/lib/organization-staff-invitations.test.ts"
+      - "src/components/OrganizationStaffInvitations.tsx"
+      - "src/components/OrganizationStaffInvitations.test.tsx"
+      - "src/components/StaffInvitationActivationPage.tsx"
+      - "src/components/StaffInvitationActivationPage.test.tsx"
+      - "src/routes/staff.activate.$token.tsx"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: organization-staff-invitations-pg17-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  organization-staff-invitations:
+    name: PostgreSQL 17 tenant, email confirmation, role and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply employee invitation migration and execute authenticated acceptance
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: |
+          psql "$DATABASE_URL" --no-psqlrc --set ON_ERROR_STOP=1 --file supabase/tests/organization_staff_invitations_acceptance.sql
