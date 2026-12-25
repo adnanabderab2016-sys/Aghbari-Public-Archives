@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-import csv, hashlib, json, os, re, shutil, subprocess, sys, tempfile, zipfile, urllib.request
+import binascii, csv, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, zipfile, urllib.request, zlib
 from collections import defaultdict
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from difflib import SequenceMatcher
 
 ROOT=Path.cwd(); OUT=ROOT/"AGHBARI-COMMERCE-SOURCE-MASTER"; PKG=ROOT/"AGHBARI-COMMERCE-LOVABLE-PACKAGES"
@@ -46,6 +46,101 @@ def zip_extract(zp,dest):
    with z.open(inf) as src,target.open("wb") as dst:shutil.copyfileobj(src,dst)
   bad=z.testzip()
   if bad:raise RuntimeError("ZIP CRC failure: "+bad)
+def zip_partial_recover(src,dest):
+ # Recover only locally complete ZIP members when an embedded ZIP lacks its central directory.
+ # Never rewrite the original archive; every recovered member must pass size and CRC checks.
+ if src.stat().st_size>100*1024*1024:
+  raise RuntimeError("Partial ZIP recovery refused for archive larger than 100 MiB")
+ data=src.read_bytes();pos=0;recovered=[];skipped=0;validated=0;truncated_member=""
+ if dest.exists():shutil.rmtree(dest)
+ dest.mkdir(parents=True,exist_ok=True)
+ local_sig=b"PK\x03\x04"
+ while pos+30<=len(data):
+  if data[pos:pos+4]!=local_sig:break
+  try:
+   _,version,flags,method,mtime,mdate,crc,csize,usize,nlen,elen=struct.unpack_from("<IHHHHHIIIHH",data,pos)
+   name_bytes=data[pos+30:pos+30+nlen]
+   if len(name_bytes)!=nlen:break
+   name=name_bytes.decode("utf-8" if flags&0x800 else "cp437",errors="replace")
+   data_start=pos+30+nlen+elen
+   if data_start>len(data):break
+   if flags&0x08:
+    if method!=8:
+     truncated_member=name;break
+    decoder=zlib.decompressobj(-15)
+    try:output=decoder.decompress(data[data_start:])
+    except zlib.error:
+     truncated_member=name;break
+    if not decoder.eof:
+     truncated_member=name;break
+    consumed=(len(data)-data_start)-len(decoder.unused_data)
+    descriptor_pos=data_start+consumed
+    descriptor=data[descriptor_pos:descriptor_pos+16]
+    if descriptor[:4]==b"PK\x07\x08":
+     if len(descriptor)<16:
+      truncated_member=name;break
+     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,4)
+     next_pos=descriptor_pos+16
+    else:
+     if len(descriptor)<12:
+      truncated_member=name;break
+     descriptor_crc,descriptor_csize,descriptor_usize=struct.unpack_from("<III",descriptor,0)
+     next_pos=descriptor_pos+12
+    computed_crc=binascii.crc32(output)&0xffffffff
+    if descriptor_crc!=computed_crc or descriptor_csize!=consumed or descriptor_usize!=len(output):
+     truncated_member=name;break
+   else:
+    data_end=data_start+csize
+    if data_end>len(data):
+     truncated_member=name;break
+    compressed=data[data_start:data_end]
+    if method==0:output=compressed
+    elif method==8:
+     try:output=zlib.decompress(compressed,-15)
+     except zlib.error:
+      truncated_member=name;break
+    else:
+     truncated_member=name;break
+    computed_crc=binascii.crc32(output)&0xffffffff
+    if len(output)!=usize or computed_crc!=crc:
+     truncated_member=name;break
+    next_pos=data_end
+   validated+=1
+   normalized=name.replace("\\","/")
+   pure=PurePosixPath(normalized)
+   parts=[part for part in pure.parts if part not in {"",".","/"}]
+   unsafe=pure.is_absolute() or ".." in parts or (parts and ":" in parts[0])
+   if unsafe or not parts:
+    skipped+=1
+   elif any(part in SKIP_DIR for part in parts):
+    skipped+=1
+   elif parts[-1].lower()==".env" or (parts[-1].lower().startswith(".env.") and parts[-1].lower() not in {".env.example",".env.sample",".env.template"}):
+    skipped+=1
+   elif normalized.endswith("/"):
+    pass
+   else:
+    target=dest.joinpath(*parts)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_bytes(output)
+    recovered.append(target.relative_to(dest).as_posix())
+   pos=next_pos
+  except (struct.error,ValueError,OverflowError):
+   break
+ if not recovered:
+  raise RuntimeError("No CRC-verified ordinary files could be recovered from incomplete ZIP")
+ note=(
+  "# Partial nested ZIP recovery\n\n"
+  "The original "+src.name+" file is retained unchanged alongside this recovery folder.\n"
+  "Its ZIP central directory is absent or truncated, so ordinary ZIP readers reject it.\n"
+  "The recovery pass scanned sequential local-file records and retained only entries whose uncompressed size and CRC-32 verified.\n"
+  "Verified local entries: "+str(validated)+". Files recovered: "+str(len(recovered))+". Entries skipped as dependency/build cache, environment files, directories or unsafe paths: "+str(skipped)+".\n"
+  "First incomplete member: "+(truncated_member or "not identified")+".\n"
+  "Original archive size: "+str(src.stat().st_size)+" bytes. SHA-256: "+hashlib.sha256(data).hexdigest()+".\n"
+  "This is a partial recovery, not a full extraction. Do not treat the recovered fragment as an independently runnable application.\n"
+ )
+ (dest/"PARTIAL_RECOVERY_NOTES.md").write_text(note,encoding="utf-8")
+ return {"validated_entries":validated,"files_written":len(recovered),"skipped_entries":skipped,"truncated_member":truncated_member,"sha256":hashlib.sha256(data).hexdigest()}
+
 def rar_extract(src,dest):
  attempts=[]
  commands=[]
@@ -72,18 +167,26 @@ def nested_extract(root,reports):
    if key in seen:continue
    seen.add(key);dest=p.parent/(p.stem+"__EXTRACTED")
    try:
-    with p.open("rb") as stream:magic=stream.read(8)
-    if magic.startswith((b"PK\x03\x04",b"PK\x05\x06",b"PK\x07\x08")):
-     zip_extract(p,dest)
-    elif magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):
-     rar_extract(p,dest)
-    else:
-     # Extension is not proof of format: try content-aware extractors before treating it as opaque.
-     try:rar_extract(p,dest)
-     except Exception as extraction_error:
-      reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+    if p.suffix.lower()==".zip":
+     try:zip_extract(p,dest)
+     except Exception as zip_error:
+      try:
+       recovery=zip_partial_recover(p,dest)
+       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_PARTIAL_RECOVERED","destination":str(dest.relative_to(root)),"notes":"Local-file recovery only; verified_entries="+str(recovery["validated_entries"])+"; files_written="+str(recovery["files_written"])+"; skipped="+str(recovery["skipped_entries"])+"; truncated_member="+recovery["truncated_member"]+"; sha256="+recovery["sha256"]+"; original archive retained"})
+       queue.append((dest,depth+1))
+      except Exception as recovery_error:
+       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":"ZIP open error: "+str(zip_error)[:300]+"; partial recovery: "+str(recovery_error)[:500]})
       continue
-    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after inspecting file signature"})
+    else:
+     with p.open("rb") as stream:magic=stream.read(8)
+     if magic.startswith(b"Rar!\x1a\x07") or magic.startswith(b"7z\xbc\xaf\x27\x1c"):
+      rar_extract(p,dest)
+     else:
+      try:rar_extract(p,dest)
+      except Exception as extraction_error:
+       reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","destination":"","notes":"Original file retained unchanged; header="+magic.hex()+"; "+str(extraction_error)[:650]})
+       continue
+    reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTED","destination":str(dest.relative_to(root)),"notes":"Nested archive expanded after checking its content"})
     queue.append((dest,depth+1))
    except Exception as e:reports.append({"archive":str(p.relative_to(root)),"status":"NESTED_EXTRACTION_FAILED","destination":"","notes":str(e)[:900]})
 def project_roots(ex):
@@ -609,37 +712,46 @@ The containing BI / Report-Advisor application is excluded from the commerce pro
  summary={"archives":len(ARCHIVES),"projects":len(projects),"files":len(file_rows),"duplicate_hash_groups":len(dup),"duplicate_copies_preserved":sum(len(x)-1 for x in dup),"identical_file_groups":len(identical_rows),"variant_groups":len(variants),"feature_records":len(features),"features_with_code_evidence":sum(x["implementation_status"]=="VERIFIED_PARTIAL" for x in features),"declaration_only":sum(x["implementation_status"]=="DECLARATION_ONLY" for x in features),"licenses":len(licenses),"excluded_files":len(excluded),"excluded_projects":len(excluded_projects),"redactions":len(redactions),"reusable_candidate_modules":len(reusable_candidates),"reusable_candidate_files":len(candidate_file_rows),"total_indexed_source_files":len(file_rows)+len(candidate_file_rows)}
  source_index={"repository":REPO,"branch":"main","source_commit":COMMIT,"archives":archive_meta,"projects":[{k:v for k,v in p.items() if k!="root"} for p in projects],"reusable_candidate_modules":reusable_candidates,"counts":summary,"verification":{"archive_integrity":"see extraction report per archive","build_and_runtime_tests":"not run","lovable_free_limit":"not verified","lovable_access":"not tested"}}
  (OUT/"00_START_HERE/SOURCE_INDEX.json").write_text(json.dumps(source_index,ensure_ascii=False,indent=2))
+ project_listing="\n".join(
+  "- "+p["project_id"]+" — "+p["project_name"]+" ("+str(p["files"])+" files); entry: "+(", ".join(p["entry_points"]) or "see project README")+"; stack: "+(", ".join(p["technologies"]) or "not identified")
+  for p in projects
+ )
  guide=f"""# مكتبة مصادر متجر الأغبري — نقطة البداية
 
-هذه مكتبة مرجعية للمشاريع التجارية المستخرجة من أربعة أرشيفات مثبتة عند الالتزام {COMMIT}. ليست تطبيقاً واحداً جاهزاً للدمج؛ حافظ على استقلال المشاريع واعتمادياتها.
+هذه مكتبة مرجعية متراكمة للمشاريع التجارية المستخرجة من أربعة أرشيفات مثبتة عند الالتزام {COMMIT}. تحتوي على مشاريع مستقلة متعددة، وليست تطبيقاً واحداً جاهزاً للدمج.
 
-## آلية الاستخدام في Lovable
-1. ارفع AGHBARI-REFERENCE-KIT.zip أولاً مرة واحدة.
+## المشاريع ونقاط الدخول
+{project_listing}
+
+## كيف تستخدم المكتبة
+1. ارفع AGHBARI-REFERENCE-KIT.zip مرة واحدة أولاً.
 2. اقرأ SOURCE_INDEX.json وFEATURE_CATALOG.csv وFILE_VARIANTS.csv وDEPENDENCY_MAP.json.
-3. لكل مهمة، ابحث في LOVABLE_UPLOAD_PACKAGES.csv وارفع حزمة المشروع المرتبطة فقط.
+3. لكل مهمة، ابحث في LOVABLE_UPLOAD_PACKAGES.csv وارفع حزمة المشروع/المجال المرتبطة فقط مع manifest الخاص بها.
 4. افتح الملفات المحددة في سجل الميزة وفهرس المشروع. لا تعِد تحليل كل الأرشيفات أو المشاريع في كل مهمة.
-5. أعد استخدام التنفيذ المناسب وأكمل الجزئي قبل بناء بديل.
-6. حافظ على استقلال المشاريع والتراخيص، ولا تستنتج التوافق دون مراجعة الاعتماديات.
+5. أعد استخدام التنفيذ المناسب وأكمل التنفيذ الجزئي قبل بناء بديل.
+6. حافظ على استقلال المشاريع والتراخيص، ولا تستنتج توافق قواعد البيانات أو RLS أو الاعتماديات دون مراجعة.
+7. حزم المشاريع مستقلة؛ لا تدمجها كلها في مشروع Lovable واحد دفعة واحدة.
 
-> هذه المكتبة هي مرجع المصادر المتراكم للأعمال البرمجية السابقة لمتجر الأغبري. لا تبدأ من الصفر ولا تعِد تحليل المصادر كاملة في كل مهمة.
+> هذه المكتبة مرجع المصادر المتراكم للأعمال البرمجية السابقة لمتجر الأغبري. لا تبدأ من الصفر ولا تعِد تحليل المصادر كاملة في كل مهمة.
 > ابدأ من الفهارس؛ حدّد الملف والرمز وموضع التنفيذ، ثم افتح الكود المقابل فقط.
-> أعد الاستخدام أولاً وأكمل التنفيذ الجزئي قبل إنشاء كود بديل.
-> لا تعتبر أي سجل ميزة مكتملة لمجرد ظهوره في الفهرس. VERIFIED_PARTIAL يعني وجود رمز وجسم كود، ولا يثبت نجاح الاختبارات أو اكتمال المتطلبات.
+> أعد الاستخدام أولاً وأكمل الجزئي قبل إنشاء كود بديل.
+> VERIFIED_PARTIAL يعني وجود دليل ساكن على كود فعلي، ولا يثبت نجاح اختبارات التشغيل أو اكتمال المتطلبات التجارية.
 
-## مرشحو إعادة الاستخدام
-REUSABLE_CANDIDATES.csv يسرد مجموعات مرشحة لواجهة المنتج والعميل، واستيراد Onyx والمحاسبة، والمخزون وإعادة الطلب والمشتريات، وذكاء الطلب والاعتماديات متعددة المستأجرين. هذه ملفات منتقاة من تطبيق التقارير المستقل بعد استبعاده، وليست تطبيقاً مستقلاً جاهزاً للدمج.
+## مصادر مرشحة لإعادة الاستخدام الانتقائي
+REUSABLE_CANDIDATES.csv يصف وحدات منتقاة لواجهة المنتج والعميل، واستيراد Onyx والمحاسبة، والمخزون وإعادة الطلب والمشتريات، وذكاء الطلب والاعتماديات متعددة المستأجرين. ليست تطبيقاً مستقلاً جاهزاً للدمج؛ راجع CANDIDATE_REUSE_NOTES.md والاعتماديات قبل النقل.
 
-## الملفات
-- SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
-- FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
-- FILE_VARIANTS.csv: ملفات ذات أسماء تجارية متقاربة ومحتوى مختلف؛ تحتاج مراجعة وظيفية.
-- IDENTICAL_FILE_GROUPS.csv: مجموعات المحتوى المتطابق ببصمة SHA-256 مع إبقاء النسخ المستقلة.
-- PROJECT_FILE_INDEXES/: بصمات SHA-256 التفصيلية لكل مشروع.
-- 02_CROSS_PROJECT_FEATURE_MAP/: خريطة الاعتماديات والفهرس العابر للمشاريع.
-- ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_*.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: نتائج الاستخراج والاستبعاد والأمن والتراخيص.
+## الفهارس
+- SOURCE_INDEX.json: المصادر والمشاريع وعدد الملفات ونقاط الدخول.
+- FEATURE_CATALOG.csv: وحدات ورموز ذات دليل من الكود.
+- FILE_VARIANTS.csv: نسخ ذات محتوى مختلف تحتاج مراجعة وظيفية قبل اختيار أساس.
+- IDENTICAL_FILE_GROUPS.csv: تطابقات SHA-256 مع الاحتفاظ بالنسخ المطلوبة لكل مشروع.
+- PROJECT_FILE_INDEXES/: جرد SHA-256 التفصيلي لكل مشروع.
+- DEPENDENCY_MAP.json وUNIQUE_FEATURES_INDEX.csv: خريطة الاعتماديات والفهرس العابر للمشاريع.
+- ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_FILES.csv وEXCLUDED_PROJECTS.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: سجلات الاستخراج والاستبعاد والأمن والتراخيص.
 
-لم يتم تشغيل التطبيقات أو اختبارات قواعد البيانات/RLS. حد Lovable المجاني والوصول من حسابه لم يتم التحقق منهما؛ راجع free_limit_verified=false.
+لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS. حد Lovable المجاني وإمكانية قراءة Lovable لمستودع GitHub لم يُتحقق منهما؛ لا تفترض أن الرفع أو الوصول ناجح قبل تجربتهما في الحساب.
 """
+
  (OUT/"00_START_HERE/LOVABLE_START_HERE.md").write_text(guide,encoding="utf-8")
  # Reference-kit CSV is generated before zipping; its own size/hash are in the external central manifest.
  refrow={"package_id":"REFERENCE-KIT","package_file":"AGHBARI-REFERENCE-KIT.zip","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","size_bytes":"see external PACKAGE_MANIFESTS/REFERENCE-KIT.csv","sha256":"self-reference omitted","upload_order":1,"free_limit_verified":"false"}
@@ -704,12 +816,15 @@ REUSABLE_CANDIDATES.csv يسرد مجموعات مرشحة لواجهة المن
   if not original.exists():source_unchanged_errors.append("missing:"+archive["name"]);continue
   if original.stat().st_size!=archive["size"] or blob(original.read_bytes())!=archive["blob"]:
    source_unchanged_errors.append("changed:"+archive["name"])
- nested_failures=[x for x in reports if x["status"] in {"NESTED_EXTRACTION_FAILED","NESTED_ARCHIVE_UNRECOGNIZED_MAGIC"}]
+ nested_partial=[x for x in reports if x["status"]=="NESTED_PARTIAL_RECOVERED"]
+ nested_failures=[x for x in reports if x["status"] in {"NESTED_EXTRACTION_FAILED","NESTED_ARCHIVE_UNRECOGNIZED_MAGIC","NESTED_PARTIAL_RECOVERED"}]
  result={**summary,
   "archives_extracted":sum(x["status"]=="EXTRACTED" for x in reports),
   "archives_failed":sum(x["status"] in {"EXTRACTION_FAILED","SOURCE_INTEGRITY_MISMATCH"} for x in reports),
   "nested_archive_failures":len(nested_failures),
   "nested_archive_failure_paths":[x["archive"] for x in nested_failures],
+  "nested_archive_partial_recoveries":len(nested_partial),
+  "nested_archive_partial_recovery_paths":[x["archive"] for x in nested_partial],
   "reference_kit_bytes":ref.stat().st_size,
   "complete_zip_bytes":full.stat().st_size,
   "complete_zip_sha256":sha(full),
