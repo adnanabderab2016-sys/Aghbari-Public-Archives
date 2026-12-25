@@ -1,9 +1,9 @@
 {
   "archives": 4,
   "projects": 13,
-  "files": 8283,
+  "files": 8290,
   "duplicate_hash_groups": 1933,
-  "duplicate_copies_preserved": 4915,
+  "duplicate_copies_preserved": 4921,
   "identical_file_groups": 1891,
   "variant_groups": 247,
   "feature_records": 2207,
@@ -15,17 +15,21 @@
   "redactions": 2771,
   "reusable_candidate_modules": 15,
   "reusable_candidate_files": 455,
-  "total_indexed_source_files": 8738,
+  "total_indexed_source_files": 8745,
   "archives_extracted": 4,
   "archives_failed": 0,
   "nested_archive_failures": 1,
   "nested_archive_failure_paths": [
     "Nasr5-main/Nasr5-main/project.zip"
   ],
-  "reference_kit_bytes": 757176,
-  "complete_zip_bytes": 53413367,
-  "complete_zip_sha256": "d441fbc0c7dc514e687cec9620960c2c4871a7037ab71dc0f313c00f002f58f8",
-  "library_folder_bytes": 151171853,
+  "nested_archive_partial_recoveries": 1,
+  "nested_archive_partial_recovery_paths": [
+    "Nasr5-main/Nasr5-main/project.zip"
+  ],
+  "reference_kit_bytes": 757415,
+  "complete_zip_bytes": 53419882,
+  "complete_zip_sha256": "a4982fdb6529adb1ad7eb6e6a1cfd50cdd6c0d86214bbce25683f24b5b2d4666",
+  "library_folder_bytes": 151179289,
   "index_validation_errors": [],
   "full_zip_roundtrip_errors": [],
   "package_validation_errors": [],

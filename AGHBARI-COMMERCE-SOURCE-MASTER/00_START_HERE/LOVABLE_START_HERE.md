@@ -1,30 +1,46 @@
 # مكتبة مصادر متجر الأغبري — نقطة البداية
 
-هذه مكتبة مرجعية للمشاريع التجارية المستخرجة من أربعة أرشيفات مثبتة عند الالتزام f31206d8c25d5e566437157d8a3e3cbfbd2d80b5. ليست تطبيقاً واحداً جاهزاً للدمج؛ حافظ على استقلال المشاريع واعتمادياتها.
+هذه مكتبة مرجعية متراكمة للمشاريع التجارية المستخرجة من أربعة أرشيفات مثبتة عند الالتزام f31206d8c25d5e566437157d8a3e3cbfbd2d80b5. تحتوي على مشاريع مستقلة متعددة، وليست تطبيقاً واحداً جاهزاً للدمج.
 
-## آلية الاستخدام في Lovable
-1. ارفع AGHBARI-REFERENCE-KIT.zip أولاً مرة واحدة.
+## المشاريع ونقاط الدخول
+- 01_PROJECTS/SOURCE_01/PROJECT_001_frombegning-5b2a9cc27fa3ebd915eb3c67285716e82da7 — FromBegning-5b2a9cc27fa3ebd915eb3c67285716e82da79e71 (61 files); entry: src/main.tsx, src/App.tsx, supabase; stack: react@^18.3.1, vite@^7.3.7, typescript@^5.5.3, tailwindcss@^3.4.1, @supabase/supabase-js@^2.57.4
+- 01_PROJECTS/SOURCE_01/PROJECT_002_frombegning-main — FromBegning-main (64 files); entry: src/main.tsx, src/App.tsx, supabase; stack: react@^18.3.1, vite@^7.3.7, typescript@^5.5.3, tailwindcss@^3.4.1, @supabase/supabase-js@^2.57.4
+- 01_PROJECTS/SOURCE_01/PROJECT_003_nasr2-main — Nasr2-main (1880 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_01/PROJECT_004_nasr-digital-experience-main — nasr-digital-experience-main (1179 files); entry: src/routes, supabase, drizzle; stack: react@^19.2.0, @tanstack/react-start@1.168.61, vite@8.1.7, typescript@^5.8.3, tailwindcss@^4.3.5, @supabase/supabase-js@^2.120.0, drizzle-orm@0.x, zod@^4.6.7
+- 01_PROJECTS/SOURCE_02/PROJECT_005_nasr6-main — Nasr6-main (784 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^18.3.1, vite@^5.4.6, typescript@^5.5.4, @supabase/supabase-js@^2.45.4
+- 01_PROJECTS/SOURCE_02/PROJECT_006_nsadnan20-main — nsadnan20-main (514 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_03/PROJECT_007_nasr1-main — Nasr1-main (1657 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_03/PROJECT_008_nasr5-main — Nasr5-main (86 files); entry: src/main.tsx, src/App.tsx, supabase; stack: react@^18.3.1, vite@^5.4.2, typescript@^5.5.3, tailwindcss@^3.4.1, @supabase/supabase-js@^2.57.4
+- 01_PROJECTS/SOURCE_03/PROJECT_009_aghbari-store-main — aghbari-store-main (477 files); entry: src/routes, supabase; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_03/PROJECT_010_nsadnan20-main — nsadnan20-main (514 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_04/PROJECT_011_nasr6 — Nasr6 (611 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^18.3.1, vite@^5.4.6, typescript@^5.5.4, @supabase/supabase-js@^2.45.4
+- 01_PROJECTS/SOURCE_04/PROJECT_012_nsadnan20 — nsadnan20 (382 files); entry: src/main.tsx, src/App.tsx, src/routes, supabase, drizzle; stack: react@^19.2.0, @tanstack/react-start@1.168.60, vite@8.1.5, typescript@^5.8.3, tailwindcss@^4.2.1, @supabase/supabase-js@^2.117.2, drizzle-orm@0.x, zod@^3.25.76
+- 01_PROJECTS/SOURCE_04/SOURCE_RESIDUALS — SOURCE_RESIDUALS (81 files); entry: see project README; stack: not identified
+
+## كيف تستخدم المكتبة
+1. ارفع AGHBARI-REFERENCE-KIT.zip مرة واحدة أولاً.
 2. اقرأ SOURCE_INDEX.json وFEATURE_CATALOG.csv وFILE_VARIANTS.csv وDEPENDENCY_MAP.json.
-3. لكل مهمة، ابحث في LOVABLE_UPLOAD_PACKAGES.csv وارفع حزمة المشروع المرتبطة فقط.
+3. لكل مهمة، ابحث في LOVABLE_UPLOAD_PACKAGES.csv وارفع حزمة المشروع/المجال المرتبطة فقط مع manifest الخاص بها.
 4. افتح الملفات المحددة في سجل الميزة وفهرس المشروع. لا تعِد تحليل كل الأرشيفات أو المشاريع في كل مهمة.
-5. أعد استخدام التنفيذ المناسب وأكمل الجزئي قبل بناء بديل.
-6. حافظ على استقلال المشاريع والتراخيص، ولا تستنتج التوافق دون مراجعة الاعتماديات.
+5. أعد استخدام التنفيذ المناسب وأكمل التنفيذ الجزئي قبل بناء بديل.
+6. حافظ على استقلال المشاريع والتراخيص، ولا تستنتج توافق قواعد البيانات أو RLS أو الاعتماديات دون مراجعة.
+7. حزم المشاريع مستقلة؛ لا تدمجها كلها في مشروع Lovable واحد دفعة واحدة.
 
-> هذه المكتبة هي مرجع المصادر المتراكم للأعمال البرمجية السابقة لمتجر الأغبري. لا تبدأ من الصفر ولا تعِد تحليل المصادر كاملة في كل مهمة.
+> هذه المكتبة مرجع المصادر المتراكم للأعمال البرمجية السابقة لمتجر الأغبري. لا تبدأ من الصفر ولا تعِد تحليل المصادر كاملة في كل مهمة.
 > ابدأ من الفهارس؛ حدّد الملف والرمز وموضع التنفيذ، ثم افتح الكود المقابل فقط.
-> أعد الاستخدام أولاً وأكمل التنفيذ الجزئي قبل إنشاء كود بديل.
-> لا تعتبر أي سجل ميزة مكتملة لمجرد ظهوره في الفهرس. VERIFIED_PARTIAL يعني وجود رمز وجسم كود، ولا يثبت نجاح الاختبارات أو اكتمال المتطلبات.
+> أعد الاستخدام أولاً وأكمل الجزئي قبل إنشاء كود بديل.
+> VERIFIED_PARTIAL يعني وجود دليل ساكن على كود فعلي، ولا يثبت نجاح اختبارات التشغيل أو اكتمال المتطلبات التجارية.
 
-## مرشحو إعادة الاستخدام
-REUSABLE_CANDIDATES.csv يسرد مجموعات مرشحة لواجهة المنتج والعميل، واستيراد Onyx والمحاسبة، والمخزون وإعادة الطلب والمشتريات، وذكاء الطلب والاعتماديات متعددة المستأجرين. هذه ملفات منتقاة من تطبيق التقارير المستقل بعد استبعاده، وليست تطبيقاً مستقلاً جاهزاً للدمج.
+## مصادر مرشحة لإعادة الاستخدام الانتقائي
+REUSABLE_CANDIDATES.csv يصف وحدات منتقاة لواجهة المنتج والعميل، واستيراد Onyx والمحاسبة، والمخزون وإعادة الطلب والمشتريات، وذكاء الطلب والاعتماديات متعددة المستأجرين. ليست تطبيقاً مستقلاً جاهزاً للدمج؛ راجع CANDIDATE_REUSE_NOTES.md والاعتماديات قبل النقل.
 
-## الملفات
-- SOURCE_INDEX.json: المصادر والمشاريع وحالات الفحص.
-- FEATURE_CATALOG.csv: الوحدات والرموز التي لها دليل من الكود.
-- FILE_VARIANTS.csv: ملفات ذات أسماء تجارية متقاربة ومحتوى مختلف؛ تحتاج مراجعة وظيفية.
-- IDENTICAL_FILE_GROUPS.csv: مجموعات المحتوى المتطابق ببصمة SHA-256 مع إبقاء النسخ المستقلة.
-- PROJECT_FILE_INDEXES/: بصمات SHA-256 التفصيلية لكل مشروع.
-- 02_CROSS_PROJECT_FEATURE_MAP/: خريطة الاعتماديات والفهرس العابر للمشاريع.
-- ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_*.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: نتائج الاستخراج والاستبعاد والأمن والتراخيص.
+## الفهارس
+- SOURCE_INDEX.json: المصادر والمشاريع وعدد الملفات ونقاط الدخول.
+- FEATURE_CATALOG.csv: وحدات ورموز ذات دليل من الكود.
+- FILE_VARIANTS.csv: نسخ ذات محتوى مختلف تحتاج مراجعة وظيفية قبل اختيار أساس.
+- IDENTICAL_FILE_GROUPS.csv: تطابقات SHA-256 مع الاحتفاظ بالنسخ المطلوبة لكل مشروع.
+- PROJECT_FILE_INDEXES/: جرد SHA-256 التفصيلي لكل مشروع.
+- DEPENDENCY_MAP.json وUNIQUE_FEATURES_INDEX.csv: خريطة الاعتماديات والفهرس العابر للمشاريع.
+- ARCHIVE_EXTRACTION_REPORT.csv وEXCLUDED_FILES.csv وEXCLUDED_PROJECTS.csv وSECURITY_REDACTIONS.csv وLICENSE_INDEX.csv: سجلات الاستخراج والاستبعاد والأمن والتراخيص.
 
-لم يتم تشغيل التطبيقات أو اختبارات قواعد البيانات/RLS. حد Lovable المجاني والوصول من حسابه لم يتم التحقق منهما؛ راجع free_limit_verified=false.
+لم تُنفّذ اختبارات تشغيل شاملة للتطبيقات أو قواعد البيانات/RLS. حد Lovable المجاني وإمكانية قراءة Lovable لمستودع GitHub لم يُتحقق منهما؛ لا تفترض أن الرفع أو الوصول ناجح قبل تجربتهما في الحساب.
