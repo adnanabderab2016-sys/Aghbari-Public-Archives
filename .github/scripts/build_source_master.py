@@ -142,7 +142,7 @@ def nested_extract(root,reports):
   folder,depth=queue.pop(0)
   if depth>=4:continue
   for base,dirs,files in os.walk(folder):
-   dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+   dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
    for filename in files:
     p=Path(base)/filename
     if p.suffix.lower() not in {".zip",".rar",".7z"}:continue
@@ -174,7 +174,7 @@ def nested_extract(root,reports):
 def project_roots(ex):
  cand=set()
  for base,dirs,files in os.walk(ex):
-  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
   folder=Path(base)
   if "package.json" in files:cand.add(folder)
   if folder.name=="supabase" and "config.toml" in files:cand.add(folder.parent)
@@ -182,7 +182,7 @@ def project_roots(ex):
   if any(marker in files for marker in ["drizzle.config.ts","vite.config.ts","next.config.js","next.config.ts"]):cand.add(folder)
  if not cand:
   for base,dirs,files in os.walk(ex):
-   dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+   dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
    if any(Path(name).suffix.lower() in {".ts",".tsx",".js",".jsx",".sql"} for name in files):cand.add(Path(base));break
  ordered=sorted(cand,key=lambda p:(len(p.relative_to(ex).parts),str(p)));keep=[]
  for c in ordered:
@@ -191,7 +191,7 @@ def project_roots(ex):
 def signals(root):
  found=set();core=set()
  for base,dirs,files in os.walk(root):
-  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
   for name in files:
    p=Path(base)/name
    if p.stat().st_size>600000 or (p.suffix.lower() not in TEXT_EXT and p.name.lower() not in {"dockerfile","makefile"}):continue
@@ -243,7 +243,7 @@ def sanitize_source_text(txt,project_path,rel,redactions):
 def scan_excluded_tree(folder,src,dst,rows,preserve_legal=True):
  excluded_count=0;preserved_count=0
  for base,dirs,files in os.walk(folder):
-  dirs[:]=[d for d in dirs if d!="" and not d.startswith(".git")]
+  dirs[:]=[d for d in dirs if d!="" and d != ".git"]
   for name in files:
    source=Path(base)/name
    if preserve_legal and LEGAL_NAME_RE.search(name):
@@ -265,12 +265,12 @@ def copy_clean(src,dst,excluded,redactions,blocked_roots=None):
    continue
   rb=Path(base).relative_to(src)
   for dirname in list(dirs):
-   if dirname in SKIP_DIR or dirname.startswith(".git"):
+   if dirname in SKIP_DIR or dirname == ".git":
     folder=Path(base)/dirname
-    preserve_legal=dirname!=".git" and not dirname.startswith(".git")
+    preserve_legal=dirname!=".git" and not dirname == ".git"
     skipped,kept=scan_excluded_tree(folder,src,dst,rows,preserve_legal=preserve_legal)
     if skipped:excluded.append({"project_path":str(dst),"file_path":(rb/dirname).as_posix()+"/","reason":"dependency_code_excluded_vendor_licenses_preserved" if kept else "dependency_or_build_cache" if dirname in SKIP_DIR else "version_control_metadata","excluded_count":skipped})
-  dirs[:]=[d for d in dirs if d not in SKIP_DIR and not d.startswith(".git")]
+  dirs[:]=[d for d in dirs if d not in SKIP_DIR and d != ".git"]
   for name in files:
    p=Path(base)/name;rel=(rb/name).as_posix();reason=skip_reason(rel,name)
    if reason:excluded.append({"project_path":str(dst),"file_path":rel,"reason":reason,"excluded_count":1});continue
@@ -791,7 +791,7 @@ REUSABLE_CANDIDATES.csv يصف المرشحين من لقطات المصادر �
  zip_tree(ref,refpaths,OUT)
  refmanifest=[{"package_id":"REFERENCE-KIT","project":"all","file_path":p.relative_to(OUT).as_posix(),"sha256":sha(p),"size_bytes":p.stat().st_size,"dependencies":"none"} for p in refpaths]
  csvout(PKG/"PACKAGE_MANIFESTS/REFERENCE-KIT.csv",refmanifest,["package_id","project","file_path","sha256","size_bytes","dependencies"])
- package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":"false"})
+ package_rows.insert(0,{"package_id":"REFERENCE-KIT","package_file":ref.name,"manifest_file":"PACKAGE_MANIFESTS/REFERENCE-KIT.csv","purpose":"Read-first index and provenance kit; no full project code.","projects":"all","features":"source index; feature catalog; file variants; dependency map","dependencies":"none","size_bytes":ref.stat().st_size,"sha256":sha(ref),"upload_order":1,"free_limit_verified":str(ref.stat().st_size<=LOVABLE_FREE_UPLOAD_LIMIT_BYTES).lower()})
  csvout(OUT/"00_START_HERE/LOVABLE_UPLOAD_PACKAGES.csv",package_rows,["package_id","package_file","manifest_file","purpose","projects","features","dependencies","size_bytes","sha256","upload_order","free_limit_verified"])
  # Complete hash ledger is in the master folder, excluding only the ledger itself.
  sums=OUT/"00_START_HERE/SHA256SUMS.txt"
