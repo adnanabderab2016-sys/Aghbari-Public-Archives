@@ -54,9 +54,12 @@ jobs:
         with:
           node-version: "22.x"
 
-      - name: Install application dependencies
+      - name: Set up Bun from the repository lockfile
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install application dependencies from bun.lock
         working-directory: ${{ env.PROJECT_DIR }}
-        run: npm install --no-audit --no-fund
+        run: bun install --frozen-lockfile
 
       - name: Type check
         working-directory: ${{ env.PROJECT_DIR }}
@@ -114,7 +117,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/alameri-vite.log" 2>&1 &
+          bun run dev -- --host 127.0.0.1 --port 8080 --strictPort > "$RUNNER_TEMP/alameri-vite.log" 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 45); do
