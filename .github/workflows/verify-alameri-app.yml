@@ -178,19 +178,43 @@ jobs:
           bun run dev -- --host 127.0.0.1 --port 8080 --strictPort > "$RUNNER_TEMP/alameri-vite.log" 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          ready=0
           for attempt in $(seq 1 45); do
-            if curl --silent --show-error --fail --max-time 5 http://127.0.0.1:8080/ -o "$RUNNER_TEMP/alameri-home.html"; then
+            status="$(curl --silent --show-error --output "$RUNNER_TEMP/alameri-home.html" --write-out '%{http_code}' --max-time 5 http://127.0.0.1:8080/ || true)"
+            echo "startup probe $attempt -> HTTP ${status:-000}"
+            if [[ "$status" =~ ^[23] ]]; then
+              ready=1
               break
+            fi
+            if [[ "$status" =~ ^5 ]]; then
+              echo "Vite returned an HTTP 5xx response during startup."
+              echo "--- response body ---"
+              cat "$RUNNER_TEMP/alameri-home.html" || true
+              echo "--- Vite server log ---"
+              cat "$RUNNER_TEMP/alameri-vite.log" || true
+              exit 1
             fi
             sleep 2
           done
+          if [[ "$ready" -ne 1 ]]; then
+            echo "Vite did not become ready within 90 seconds."
+            echo "--- Vite server log ---"
+            cat "$RUNNER_TEMP/alameri-vite.log" || true
+            exit 1
+          fi
           test -s "$RUNNER_TEMP/alameri-home.html"
           for route in / /auth; do
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "http://127.0.0.1:8080$route")"
-            echo "$route -> HTTP $status"
+            status="$(curl --silent --show-error --output "$RUNNER_TEMP/alameri-route.html" --write-out '%{http_code}' --max-time 20 "http://127.0.0.1:8080$route" || true)"
+            echo "$route -> HTTP ${status:-000}"
             case "$status" in
               2*|3*) ;;
-              *) cat "$RUNNER_TEMP/alameri-vite.log"; exit 1 ;;
+              *)
+                echo "--- response body ---"
+                cat "$RUNNER_TEMP/alameri-route.html" || true
+                echo "--- Vite server log ---"
+                cat "$RUNNER_TEMP/alameri-vite.log" || true
+                exit 1
+                ;;
             esac
           done
           grep -q "بوابة العامري الذكية" "$RUNNER_TEMP/alameri-home.html"
