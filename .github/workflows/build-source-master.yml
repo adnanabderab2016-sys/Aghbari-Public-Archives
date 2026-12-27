@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/build-source-master.yml"
       - ".github/scripts/build_source_master.py"
+      - "AlAmeri-For-Trading (2).rar"
+      - "alameri-for-trading-main.rar"
+      - "alameri-for-trading_261214.backup.zip"
   workflow_dispatch:
 
 permissions:
@@ -48,6 +51,22 @@ jobs:
           compression-level: 0
           include-hidden-files: true
           retention-days: 30
+      - name: Upload AlAmeri extracted projects for application verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alameri-extracted-projects
+          path: |
+            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_05/
+            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_06/
+            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_07/
+            AGHBARI-COMMERCE-SOURCE-MASTER/00_START_HERE/ARCHIVE_EXTRACTION_REPORT.csv
+            AGHBARI-COMMERCE-SOURCE-MASTER/00_START_HERE/SOURCE_INDEX.json
+          if-no-files-found: warn
+          compression-level: 6
+          include-hidden-files: true
+          retention-days: 30
+
       - name: Commit generated library to repository root
         if: success()
         run: |
