@@ -155,7 +155,7 @@ jobs:
           text = pwa.read_text(encoding="utf-8")
           text = text.replace(
               'const PRODUCTION_HOSTS = ["alamri.app", "www.alamri.app"];',
-              'const PRODUCTION_HOSTS = (import.meta.env.VITE_PWA_PRODUCTION_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);'
+              'const PRODUCTION_HOSTS: string[] = String(import.meta.env.VITE_PWA_PRODUCTION_HOSTS || "").split(",").map((host: string) => host.trim().toLowerCase()).filter(Boolean);'
           )
           pwa.write_text(text, encoding="utf-8")
 
