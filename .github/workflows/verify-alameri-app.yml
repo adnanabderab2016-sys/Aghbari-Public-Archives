@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: alameri-portal-verification
+  group: alameri-portal-verification-fast
   cancel-in-progress: false
 
 jobs:
@@ -137,10 +137,10 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: node scripts/verify-admin-runtime-recovery.mjs
 
-      - name: Lint audit
+      - name: Lint audit (time-boxed and non-blocking)
         working-directory: ${{ env.PROJECT_DIR }}
         continue-on-error: true
-        run: npm run lint
+        run: timeout --signal=TERM --kill-after=5s 45s npm run lint
 
       - name: Unit and integration tests
         working-directory: ${{ env.PROJECT_DIR }}
