@@ -141,7 +141,7 @@ jobs:
             if (url.protocol !== "https:" && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
               throw new Error("gateway_url_must_use_https");
             }
-            return value.replace(/\\/+$/, "");
+            return value.replace(/[/]+$/, "");
           }
           export function aiChatCompletionsUrl(): string { return requiredServerUrl("AI_GATEWAY_URL"); }
           export function connectorGatewayGithubUrl(): string { return requiredServerUrl("CONNECTOR_GATEWAY_URL"); }
