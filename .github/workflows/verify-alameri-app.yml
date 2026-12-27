@@ -443,7 +443,7 @@ jobs:
           fi
           (
             cd "$STAGE"
-            find . -type f -print0 | sort -z | xargs -0 sha256sum > SOURCE-MANIFEST.sha256
+            find . -type f ! -name 'SOURCE-MANIFEST.sha256' -print0 | sort -z | xargs -0 sha256sum > SOURCE-MANIFEST.sha256
             zip -qr "$ARCHIVE" .
           )
           sha256sum "$ARCHIVE" > "$CHECKSUM"
