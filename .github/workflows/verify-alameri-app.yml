@@ -49,6 +49,41 @@ jobs:
           echo "Latest project source and separate PostgreSQL backup are present."
           echo "Application files: $(find "$PROJECT_DIR" -type f | wc -l)"
 
+      - name: Restore code expressions damaged by legacy secret redaction
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          repairs = {
+              "src/integrations/supabase/client.server.ts": (
+                  "const SUPABASE_SERVICE_ROLE_KEY = <REDACTED>;",
+                  "const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;",
+              ),
+              "src/lib/import-customers.functions.ts": (
+                  "const tempPassword = <REDACTED>();",
+                  "const tempPassword = crypto.randomUUID();",
+              ),
+              "src/lib/device-id.ts": (
+                  "secret = <REDACTED>(LS_KEY)",
+                  "secret = localStorage.getItem(LS_KEY)",
+              ),
+          }
+
+          for relative, (broken, repaired) in repairs.items():
+              path = Path(relative)
+              text = path.read_text(encoding="utf-8")
+              count = text.count(broken)
+              if count == 1:
+                  path.write_text(text.replace(broken, repaired, 1), encoding="utf-8")
+                  print(f"restored sanitizer-damaged expression: {relative}")
+              elif count == 0 and "<REDACTED>" not in text:
+                  print(f"already clean: {relative}")
+              else:
+                  raise SystemExit(f"Unexpected sanitizer state in {relative}: {count} matching placeholders")
+          PY
+
       - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
