@@ -392,10 +392,10 @@ jobs:
           echo "No database restore or data-row extraction was performed."
 
       - name: Package sanitized standalone application source
-        working-directory: \${{ env.PROJECT_DIR }}
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           SOURCE_RELEASE_TAG: alameri-standalone-source-ef867936
         run: |
           set -euo pipefail
