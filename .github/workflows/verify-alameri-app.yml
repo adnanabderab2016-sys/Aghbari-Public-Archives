@@ -129,6 +129,28 @@ jobs:
           else:
               raise SystemExit("Unexpected Nitro/Vite configuration; refusing partial rewrite.")
 
+          lock_path = root / "bun.lock"
+          lock_text = lock_path.read_text(encoding="utf-8")
+          for host in [
+              "https://europe-west1-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/",
+              "https://europe-west4-npm.pkg.dev/lovable-core-prod/sandbox-npm-cache/",
+          ]:
+              lock_text = lock_text.replace(host, "https://registry.npmjs.org/")
+          if "lovable-core-prod" in lock_text or "npm.pkg.dev" in lock_text:
+              raise SystemExit("Lockfile still contains a Lovable package mirror URL.")
+          lock_path.write_text(lock_text, encoding="utf-8")
+          verifier = root / "scripts/verify-independent-runtime.mjs"
+          verify_text = verifier.read_text(encoding="utf-8")
+          verify_text = verify_text.replace(
+              '{ label: "اعتماد بناء خارجي", pattern: /@lovable\\.dev\\//i },',
+              '{ label: "اعتماد بناء خارجي", pattern: /@lovable\\.dev\\//i },\n  { label: "مخزن حزم Lovable", pattern: /lovable-core-prod|npm\\.pkg\\.dev\\/lovable-core-prod/i },'
+          )
+          verify_text = verify_text.replace(
+              'const files = ["package.json", "vite.config.ts", ...await collect("src")];',
+              'const files = ["package.json", "vite.config.ts", "bun.lock", ...await collect("src")];'
+          )
+          verifier.write_text(verify_text, encoding="utf-8")
+
           gateway = root / "src/lib/ai/gateway.server.ts"
           gateway.write_text("""/**
            * Independent server-side AI/connector gateways.
