@@ -9,7 +9,7 @@ on:
 
 permissions:
   actions: read
-  contents: read
+  contents: write
 
 concurrency:
   group: alameri-portal-final-check
@@ -390,6 +390,74 @@ jobs:
           echo "TOC entries: $(grep -cE '^[0-9]+; ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
           echo "Table definitions: $(grep -cE ' TABLE ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
           echo "No database restore or data-row extraction was performed."
+
+      - name: Package sanitized standalone application source
+        working-directory: \${{ env.PROJECT_DIR }}
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+          SOURCE_RELEASE_TAG: alameri-standalone-source-ef867936
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/alameri-standalone-source"
+          ARCHIVE="$RUNNER_TEMP/alameri-standalone-source.zip"
+          CHECKSUM="$RUNNER_TEMP/alameri-standalone-source.zip.sha256"
+          mkdir -p "$STAGE"
+          rsync -a ./ "$STAGE/" \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='dist' \
+            --exclude='.output' \
+            --exclude='coverage' \
+            --exclude='.turbo' \
+            --exclude='.cache' \
+            --exclude='.env' \
+            --include='.env.example' \
+            --exclude='.env.*' \
+            --exclude='*.jks' \
+            --exclude='*.keystore' \
+            --exclude='*.p12' \
+            --exclude='*.pfx' \
+            --exclude='*.mobileprovision' \
+            --exclude='local.properties' \
+            --exclude='*.apk' \
+            --exclude='*.aab' \
+            --exclude='Pods' \
+            --exclude='.gradle' \
+            --exclude='build' \
+            --exclude='.DS_Store' \
+            --exclude='*.backup' \
+            --exclude='*.dump' \
+            --exclude='*.sql.gz'
+          test -f "$STAGE/package.json"
+          test -f "$STAGE/bun.lock"
+          test -f "$STAGE/vite.config.ts"
+          test -f "$STAGE/.env.example"
+          if find "$STAGE" -type l -print -quit | grep -q .; then
+            echo "Source package contains a symbolic link; refusing release."
+            exit 1
+          fi
+          if find "$STAGE" -type f \( -name '.env' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '*.pfx' -o -name '*.mobileprovision' -o -name '*.backup' -o -name '*.dump' \) -print -quit | grep -q .; then
+            echo "Sensitive or generated file found in source release."
+            exit 1
+          fi
+          (
+            cd "$STAGE"
+            find . -type f -print0 | sort -z | xargs -0 sha256sum > SOURCE-MANIFEST.sha256
+            zip -qr "$ARCHIVE" .
+          )
+          sha256sum "$ARCHIVE" > "$CHECKSUM"
+          echo "Source files: $(find "$STAGE" -type f | wc -l)"
+          echo "Archive bytes: $(stat -c %s "$ARCHIVE")"
+          echo "SHA-256: $(cut -d ' ' -f1 "$CHECKSUM")"
+          if gh release view "$SOURCE_RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$SOURCE_RELEASE_TAG" "$ARCHIVE" "$CHECKSUM" --clobber
+          else
+            gh release create "$SOURCE_RELEASE_TAG" "$ARCHIVE" "$CHECKSUM" \
+              --title "AlAmeri standalone source (verified)" \
+              --notes "Sanitized application source for the separate Alnaqeep-trading-portal repository. Generated from the passing source verification workflow. Excludes database backup, .env secrets, signing keys, dependencies and build output." \
+              --latest=false
+          fi
 
       - name: Upload verified standalone web build
         if: success()
