@@ -1,0 +1,154 @@
+name: Verify AlAmeri Portal App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-alameri-app.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: alameri-portal-verification
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify extracted AlAmeri portal source
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROJECT_DIR: artifacts/alameri/01_PROJECTS/SOURCE_06/PROJECT_014_alameri-for-trading-main
+      DATABASE_DUMP: artifacts/alameri/01_PROJECTS/SOURCE_07/PROJECT_015_alameri-for-trading_261214.backup/alameri-for-trading_261214.backup
+
+    steps:
+      - name: Checkout verification workflow
+        uses: actions/checkout@v4
+
+      - name: Download the exact extracted-source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: alameri-extracted-projects
+          run-id: 52184269439
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: artifacts/alameri
+
+      - name: Verify extracted project and backup presence
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$PROJECT_DIR/package.json"
+          test -f "$PROJECT_DIR/bun.lock"
+          test -f "$PROJECT_DIR/vite.config.ts"
+          test -f "$DATABASE_DUMP"
+          test ! -e "$PROJECT_DIR/.env"
+          echo "Latest project source and separate PostgreSQL backup are present."
+          echo "Application files: $(find "$PROJECT_DIR" -type f | wc -l)"
+
+      - name: Set up Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+
+      - name: Install application dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm install --no-audit --no-fund
+
+      - name: Type check
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run typecheck
+
+      - name: Verify public Supabase configuration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run verify:config
+
+      - name: Verify independent runtime
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run verify:independence
+
+      - name: Verify recovery contract
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: node scripts/verify-recovery-contract.mjs
+
+      - name: Verify admin runtime recovery
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: node scripts/verify-admin-runtime-recovery.mjs
+
+      - name: Lint audit
+        working-directory: ${{ env.PROJECT_DIR }}
+        continue-on-error: true
+        run: npm run lint
+
+      - name: Unit and integration tests
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm test
+
+      - name: Build full web application
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run build
+
+      - name: Build Orders product variant
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run build:orders
+
+      - name: Build Assistant product variant
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm run build:assistant
+
+      - name: Build standalone installable web shell
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          VITE_SUPABASE_URL: https://luvnhgqwxqfkmnzncgtq.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_eOnyv_Eq3R1tFQYFujHsBg_DqhAZkE8
+        run: |
+          npm run build:android
+          test -s dist/client/index.html
+          test -d dist/client/assets
+
+      - name: Smoke test live dev server routes
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run dev -- --host 127.0.0.1 > "$RUNNER_TEMP/alameri-vite.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl --silent --show-error --fail --max-time 5 http://127.0.0.1:8080/ -o "$RUNNER_TEMP/alameri-home.html"; then
+              break
+            fi
+            sleep 2
+          done
+          test -s "$RUNNER_TEMP/alameri-home.html"
+          for route in / /auth; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 20 "http://127.0.0.1:8080$route")"
+            echo "$route -> HTTP $status"
+            case "$status" in
+              2*|3*) ;;
+              *) cat "$RUNNER_TEMP/alameri-vite.log"; exit 1 ;;
+            esac
+          done
+          grep -q "بوابة العامري الذكية" "$RUNNER_TEMP/alameri-home.html"
+
+      - name: Inspect PostgreSQL backup catalog without restoring data
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work postgres:17-alpine pg_restore --list "$DATABASE_DUMP" > "$RUNNER_TEMP/alameri-db-toc.txt"
+          echo "PostgreSQL custom-format backup is readable by pg_restore 17."
+          echo "TOC entries: $(grep -cE '^[0-9]+; ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
+          echo "Table definitions: $(grep -cE ' TABLE ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
+          echo "No database restore or data-row extraction was performed."
+
+      - name: Upload verified standalone web build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alameri-portal-standalone-web
+          path: ${{ env.PROJECT_DIR }}/dist/client/
+          if-no-files-found: error
+          retention-days: 14
