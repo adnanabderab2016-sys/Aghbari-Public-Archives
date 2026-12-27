@@ -249,8 +249,18 @@ def sanitize_source_text(txt,project_path,rel,redactions):
  txt=re.sub(phone_pattern,redact_phone,txt)
  for pattern,label in SECRET:
   def sub(match):
+   prefix=match.group(1) if match.lastindex else ""
+   value=match.group(0)[len(prefix):]
+   following=txt[match.end():match.end()+1]
+   # Preserve executable environment lookups and generated credentials.
+   # A previous broad pattern corrupted expressions such as
+   # process.env.SUPABASE_SERVICE_ROLE_KEY and crypto.randomBytes(...).
+   if value.startswith(("process.env.","import.meta.env.","Deno.env.","crypto.","globalThis.")) or following in {"(", ".", "["}:
+    return match.group(0)
    redactions.append({"project_path":str(project_path),"file_path":rel,"secret_class":label,"action":"value_redacted"})
-   return (match.group(1)+"<REDACTED>") if match.lastindex else "<REDACTED>"
+   if prefix.endswith(("'", '"')):
+    return prefix+"REDACTED"+prefix[-1]
+   return prefix+'"REDACTED"'
   txt=pattern.sub(sub,txt)
  return txt
 def scan_excluded_tree(folder,src,dst,rows,preserve_legal=True):
