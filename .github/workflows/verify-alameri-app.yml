@@ -84,6 +84,27 @@ jobs:
                   raise SystemExit(f"Unexpected sanitizer state in {relative}: {count} matching placeholders")
           PY
 
+      - name: Correct the phone-derived test fixture
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("src/lib/__tests__/temp-password.test.ts")
+          text = path.read_text(encoding="utf-8")
+          incorrect = 'rejectWeakPassword("pass776777832!", "701186280")'
+          correct = 'rejectWeakPassword("pass701186280!", "701186280")'
+          count = text.count(incorrect)
+          if count == 1:
+              path.write_text(text.replace(incorrect, correct, 1), encoding="utf-8")
+              print("Corrected test data: embedded digits now match the phone supplied to the policy.")
+          elif count == 0 and correct in text:
+              print("Phone-derived password test fixture is already correct.")
+          else:
+              raise SystemExit("Unexpected phone-derived password test fixture state.")
+          PY
+
       - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
