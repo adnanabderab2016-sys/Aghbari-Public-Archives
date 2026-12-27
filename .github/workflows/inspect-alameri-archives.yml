@@ -1,0 +1,44 @@
+name: Inspect AlAmeri archive contents
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-alameri-archives.yml"
+      - ".github/scripts/inspect_alameri_archives.py"
+      - "AlAmeri-For-Trading (2).rar"
+      - "alameri-for-trading-main.rar"
+      - "alameri-for-trading_261214.backup.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alameri-archive-inspection
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout archive repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Install archive listing tool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+      - name: Verify source archives and inspect project structure
+        run: python3 .github/scripts/inspect_alameri_archives.py
+      - name: Upload archive inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alameri-archive-inventory
+          path: alameri-archive-inspection/archive-inspection.json
+          if-no-files-found: warn
+          retention-days: 7
