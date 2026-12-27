@@ -251,6 +251,11 @@ jobs:
 
       - name: Unit and integration tests
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          VITE_SUPABASE_URL: https://preview-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          SUPABASE_URL: https://preview-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
         run: npm test
 
       - name: Build full web application
