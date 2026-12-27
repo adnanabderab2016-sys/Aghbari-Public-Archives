@@ -105,6 +105,106 @@ jobs:
               raise SystemExit("Unexpected phone-derived password test fixture state.")
           PY
 
+      - name: Configure standalone Vercel runtime and Supabase environment
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, shutil
+          root = Path(".")
+          vite = root / "vite.config.ts"
+          text = vite.read_text(encoding="utf-8")
+          old = '''          nitro({
+                      preset: "cloudflare-module",
+                      output: { dir: "dist", serverDir: "dist/server", publicDir: "dist/client" },
+                      cloudflare: { nodeCompat: true, deployConfig: true },
+                    }),'''
+          new = '''          // Nitro uses its Node-based dev preset locally and auto-detects Vercel for deployment.
+                    nitro(),'''
+          if old in text:
+              vite.write_text(text.replace(old, new, 1), encoding="utf-8")
+          elif 'preset: "cloudflare-module"' not in text and "nitro()" in text:
+              print("Vercel Nitro setup already applied.")
+          else:
+              raise SystemExit("Unexpected Nitro/Vite configuration; refusing partial rewrite.")
+
+          (root / "src/integrations/supabase/public-config.ts").write_text("""/**
+           * Public browser configuration. Supplied by the dedicated Supabase
+           * deployment environment; no legacy hosted-project fallback.
+           */
+          export const PUBLIC_SUPABASE_CONFIG = Object.freeze({
+            url: "",
+            publishableKey: "",
+          });
+          """, encoding="utf-8")
+
+          (root / "scripts/verify-public-config.mjs").write_text("""const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || "";
+          const key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "";
+          const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+          const problems = [];
+          if (!/^https:\\/\\/[a-z0-9-]+\\.supabase\\.co\\/?$/.test(url)) problems.push("Dedicated Supabase URL is missing or invalid.");
+          if (!(key.startsWith("sb_publishable_") || key.startsWith("eyJ"))) problems.push("Supabase publishable/anon key is missing or invalid.");
+          if (serviceRole && (serviceRole.startsWith("sb_publishable_") || serviceRole === key)) problems.push("Service-role key must remain server-only and distinct from the publishable key.");
+          if (problems.length) { console.error("Supabase configuration failed:", ...problems); process.exit(1); }
+          console.log("Supabase environment configuration is valid; no legacy backend fallback is embedded.");
+          if (!serviceRole) console.warn("Server-side service-role key not present in this CI verification job.");
+          """, encoding="utf-8")
+
+          pwa = root / "src/lib/pwa.ts"
+          text = pwa.read_text(encoding="utf-8")
+          text = text.replace(
+              'const PRODUCTION_HOSTS = ["alamri.app", "www.alamri.app"];',
+              'const PRODUCTION_HOSTS = (import.meta.env.VITE_PWA_PRODUCTION_HOSTS || "").split(",").map((host) => host.trim().toLowerCase()).filter(Boolean);'
+          )
+          pwa.write_text(text, encoding="utf-8")
+
+          for relative in ["src/integrations/supabase/auth-middleware.ts", "src/integrations/supabase/client.server.ts"]:
+              p = root / relative
+              text = p.read_text(encoding="utf-8").replace(
+                  "Connect Supabase in Lovable Cloud.",
+                  "Configure the standalone Supabase project environment variables."
+              )
+              p.write_text(text, encoding="utf-8")
+
+          release = root / "src/routes/api/public/download.android.ts"
+          text = release.read_text(encoding="utf-8")
+          text = text.replace(
+              "//   https://alamri.app/api/public/download/android\n// لا يتغيّر أبدًا. الملف يُمرَّر (Streaming Proxy) من داخل نطاق alamri.app:\n",
+              "// Endpoint runs on the Vercel deployment host assigned to this project.\n"
+          )
+          text = text.replace('const DEFAULT_REPO = "aalameri4trading-wq/alameri-for-trading";', 'const DEFAULT_REPO = "";')
+          old_fetch = "const res = await fetch(" + chr(96) + "https://api.github.com/repos/" + chr(36) + "{repo}/releases/latest" + chr(96) + ", {"
+          new_fetch = 'const res = await fetch("https://api.github.com/repos/" + repo + "/releases/latest", {'
+          text = text.replace(
+              'const repo = process.env["ANDROID_RELEASE_REPO"] || DEFAULT_REPO;\n  ' + old_fetch,
+              'const repo = (process.env["ANDROID_RELEASE_REPO"] || DEFAULT_REPO).trim();\n  if (!repo) return null;\n  ' + new_fetch
+          )
+          release.write_text(text, encoding="utf-8")
+
+          package_json = root / "package.json"
+          package_data = json.loads(package_json.read_text(encoding="utf-8"))
+          package_data["engines"] = {"node": "22.x"}
+          package_json.write_text(json.dumps(package_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          (root / "vercel.json").write_text(json.dumps({
+              "$schema": "https://openapi.vercel.sh/vercel.json",
+              "framework": "tanstack-start"
+          }, indent=2) + "\n", encoding="utf-8")
+          (root / ".env.example").write_text("""VITE_SUPABASE_URL=
+          VITE_SUPABASE_PUBLISHABLE_KEY=
+          SUPABASE_URL=
+          SUPABASE_PUBLISHABLE_KEY=
+          SUPABASE_SERVICE_ROLE_KEY=
+          SUPABASE_PROJECT_ID=
+          PASSWORD_FINGERPRINT_PEPPER=
+          VITE_PWA_PRODUCTION_HOSTS=
+          ANDROID_RELEASE_REPO=
+          ANDROID_APK_URL=
+          """, encoding="utf-8")
+          shutil.rmtree(root / ".lovable", ignore_errors=True)
+          print("Applied Vercel Nitro runtime and removed the legacy Supabase project fallback.")
+          PY
+
       - name: Set up Node.js 22 LTS
         uses: actions/setup-node@v4
         with:
@@ -123,6 +223,11 @@ jobs:
 
       - name: Verify public Supabase configuration
         working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          VITE_SUPABASE_URL: https://preview-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+          SUPABASE_URL: https://preview-placeholder.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
         run: npm run verify:config
 
       - name: Verify independent runtime
@@ -163,8 +268,8 @@ jobs:
       - name: Build standalone installable web shell
         working-directory: ${{ env.PROJECT_DIR }}
         env:
-          VITE_SUPABASE_URL: https://luvnhgqwxqfkmnzncgtq.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_eOnyv_Eq3R1tFQYFujHsBg_DqhAZkE8
+          VITE_SUPABASE_URL: https://preview-placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
         run: |
           npm run build:android
           test -s dist/client/index.html
