@@ -5,14 +5,17 @@ from pathlib import Path, PurePosixPath
 from difflib import SequenceMatcher
 
 ROOT=Path.cwd(); OUT=ROOT/"AGHBARI-COMMERCE-SOURCE-MASTER"; PKG=ROOT/"AGHBARI-COMMERCE-LOVABLE-PACKAGES"
-COMMIT="f31206d8c25d5e566437157d8a3e3cbfbd2d80b5"; REPO="adnanabderab2016-sys/Aghbari-Public-Archives"
+COMMIT="e91f2a0369afc270f50eef1bf9fac33dcdc33eb3"; REPO="adnanabderab2016-sys/Aghbari-Public-Archives"
 LOVABLE_FREE_UPLOAD_LIMIT_BYTES=20000000
 LEGAL_NAME_RE=re.compile(r"(?i)(?:^|[^a-z])(?:licenses?|licences?|notices?|copyright|copying|patents?)(?:$|[^a-z])")
 ARCHIVES=[
  {"name":"4Project.rar","size":19619147,"blob":"9e452d89261c56d246d7da99a9c486069ccad0c4"},
  {"name":"4ProjectNs20AndAhmes.rar","size":8845613,"blob":"b3ddeda30d8ddda0b5e0e14dbac298bccba1eced"},
  {"name":"ahadnanmo4Project.rar","size":19344087,"blob":"0cfc2500e7cec927cfbe4514820af9ae185135b6"},
- {"name":"github-nsadnan20-ship-it-complete.zip","size":6683142,"blob":"cf72f769c73676612a69c76b3059a46b3dc08c31"}]
+ {"name":"github-nsadnan20-ship-it-complete.zip","size":6683142,"blob":"cf72f769c73676612a69c76b3059a46b3dc08c31"},
+ {"name":"AlAmeri-For-Trading (2).rar","size":1769355,"blob":"ee3b125d164c075aa913413520e79c74a4d7e4f7"},
+ {"name":"alameri-for-trading-main.rar","size":1915310,"blob":"a2532d565c5ca88173fa3cedbf215f30cc1a59e6"},
+ {"name":"alameri-for-trading_261214.backup.zip","size":4805847,"blob":"97c6a1298e45d71139de55748d086fa73d114be8"}]
 SKIP_DIR={".git","node_modules",".next",".nuxt",".turbo",".cache","coverage","dist","build","out","tmp","temp","playwright-report","test-results"}
 SKIP_EXT={".log",".tmp",".swp",".bak",".old",".cache",".pyc"}
 TEXT_EXT={".ts",".tsx",".js",".jsx",".mjs",".cjs",".json",".md",".mdx",".sql",".prisma",".graphql",".gql",".toml",".yaml",".yml",".xml",".html",".css",".scss",".sass",".less",".txt",".sh",".py",".csv"}
