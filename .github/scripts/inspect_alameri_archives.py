@@ -13,7 +13,6 @@ OUT.mkdir(exist_ok=True)
 ARCHIVES = [
     {"name": "AlAmeri-For-Trading (2).rar", "size": 1769355, "blob": "ee3b125d164c075aa913413520e79c74a4d7e4f7"},
     {"name": "alameri-for-trading-main.rar", "size": 1915310, "blob": "a2532d565c5ca88173fa3cedbf215f30cc1a59e6"},
-    {"name": "alameri-for-trading_261214.backup.zip", "size": 4805847, "blob": "97c6a1298e45d71139de55748d086fa73d114be8"},
     {"name": "الصور مضغوطة.rar", "size": 11754897, "blob": "84256cdf91185dedbdae55502b34a7e17b068ed3"},
 ]
 MARKERS = re.compile(
@@ -211,7 +210,8 @@ for item in ARCHIVES:
     results.append({**base, **extra})
 
 report = {
-    "purpose": "Metadata-only inspection of the three AlAmeri archives; no source files extracted and no application executed.",
+    "purpose": "Inspection of publicly retained application-source and product-image archives only; PostgreSQL backup intentionally quarantined.",
+    "quarantined_inputs": [{"archive": "alameri-for-trading_261214.backup.zip", "status": "QUARANTINED_PRIVATE", "reason": "PostgreSQL data backup excluded from public inspection, extraction, build and artifact upload."}],
     "archives": results,
     "summary": {
         "archive_count": len(results),
