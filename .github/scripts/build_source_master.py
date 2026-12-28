@@ -15,7 +15,7 @@ ARCHIVES=[
  {"name":"github-nsadnan20-ship-it-complete.zip","size":6683142,"blob":"cf72f769c73676612a69c76b3059a46b3dc08c31"},
  {"name":"AlAmeri-For-Trading (2).rar","size":1769355,"blob":"ee3b125d164c075aa913413520e79c74a4d7e4f7"},
  {"name":"alameri-for-trading-main.rar","size":1915310,"blob":"a2532d565c5ca88173fa3cedbf215f30cc1a59e6"},
- {"name":"alameri-for-trading_261214.backup.zip","size":4805847,"blob":"97c6a1298e45d71139de55748d086fa73d114be8"}]
+]
 SKIP_DIR={".git","node_modules",".next",".nuxt",".turbo",".cache","coverage","dist","build","out","tmp","temp","playwright-report","test-results"}
 SKIP_EXT={".log",".tmp",".swp",".bak",".old",".cache",".pyc"}
 TEXT_EXT={".ts",".tsx",".js",".jsx",".mjs",".cjs",".json",".md",".mdx",".sql",".prisma",".graphql",".gql",".toml",".yaml",".yml",".xml",".html",".css",".scss",".sass",".less",".txt",".sh",".py",".csv"}
