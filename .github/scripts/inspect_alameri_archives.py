@@ -14,6 +14,7 @@ ARCHIVES = [
     {"name": "AlAmeri-For-Trading (2).rar", "size": 1769355, "blob": "ee3b125d164c075aa913413520e79c74a4d7e4f7"},
     {"name": "alameri-for-trading-main.rar", "size": 1915310, "blob": "a2532d565c5ca88173fa3cedbf215f30cc1a59e6"},
     {"name": "alameri-for-trading_261214.backup.zip", "size": 4805847, "blob": "97c6a1298e45d71139de55748d086fa73d114be8"},
+    {"name": "الصور مضغوطة.rar", "size": 11754897, "blob": "84256cdf91185dedbdae55502b34a7e17b068ed3"},
 ]
 MARKERS = re.compile(
     r"(?i)(^|/)(package\.json|vercel\.json|README(?:\.md|\.txt)?|"
@@ -61,6 +62,8 @@ def inspect_rar(path: Path):
     proc = subprocess.run(command, capture_output=True, text=True, timeout=180)
     output = proc.stdout or ""
     records = []
+    media_members = []
+    spreadsheet_members = []
     roots = set()
     archive_header_seen = False
     file_count = 0
@@ -90,6 +93,16 @@ def inspect_rar(path: Path):
                 total_uncompressed += int(fields.get("Size", "0"))
             except ValueError:
                 pass
+        if fields.get("Folder") != "+":
+            suffix = Path(normalized).suffix.lower()
+            member = {
+                "path": normalized,
+                "size_bytes": int(fields.get("Size", "0") or 0),
+            }
+            if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".tif", ".tiff"}:
+                media_members.append(member)
+            if suffix in {".xlsx", ".xls", ".xlsm", ".csv"}:
+                spreadsheet_members.append(member)
         if MARKERS.search(normalized):
             records.append({
                 "path": normalized,
@@ -103,6 +116,10 @@ def inspect_rar(path: Path):
         "file_count": file_count,
         "uncompressed_bytes": total_uncompressed,
         "top_level_entries": sorted(roots)[:150],
+        "media_file_count": len(media_members),
+        "media_files": media_members[:2500],
+        "spreadsheet_file_count": len(spreadsheet_members),
+        "spreadsheet_files": spreadsheet_members[:500],
         "project_markers": records[:300],
     }
 
