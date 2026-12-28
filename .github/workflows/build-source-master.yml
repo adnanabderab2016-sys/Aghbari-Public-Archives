@@ -8,7 +8,6 @@ on:
       - ".github/scripts/build_source_master.py"
       - "AlAmeri-For-Trading (2).rar"
       - "alameri-for-trading-main.rar"
-      - "alameri-for-trading_261214.backup.zip"
   workflow_dispatch:
 
 permissions:
@@ -38,6 +37,15 @@ jobs:
           command -v unar || command -v 7z || command -v bsdtar
       - name: Build and verify source library
         run: python3 .github/scripts/build_source_master.py
+      - name: Reject database backups in generated public packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find AGHBARI-COMMERCE-SOURCE-MASTER AGHBARI-COMMERCE-LOVABLE-PACKAGES -type f \( -iname '*.backup' -o -iname '*.dump' -o -iname '*261214*' \) -print -quit | grep -q .; then
+            echo "Database backup material detected in public output; refusing package and upload."
+            exit 1
+          fi
+          echo "Public source and Lovable packages contain no PostgreSQL backup files."
       - name: Upload generated outputs for recovery
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,7 +67,6 @@ jobs:
           path: |
             AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_05/
             AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_06/
-            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_07/
             AGHBARI-COMMERCE-SOURCE-MASTER/00_START_HERE/ARCHIVE_EXTRACTION_REPORT.csv
             AGHBARI-COMMERCE-SOURCE-MASTER/00_START_HERE/SOURCE_INDEX.json
           if-no-files-found: warn
