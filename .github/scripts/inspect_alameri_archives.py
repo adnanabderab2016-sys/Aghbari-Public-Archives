@@ -123,6 +123,68 @@ def inspect_rar(path: Path):
         "project_markers": records[:300],
     }
 
+
+def extract_product_assets(archive_path: Path, inspection: dict):
+    """Extract only verified image members and the workbook; never execute archive contents."""
+    asset_root = OUT / "product-assets"
+    image_root = asset_root / "images"
+    image_root.mkdir(parents=True, exist_ok=True)
+    workbook_files = inspection.get("spreadsheet_files", [])
+    image_files = inspection.get("media_files", [])
+    if len(image_files) != inspection.get("media_file_count"):
+        raise RuntimeError("Image inventory is incomplete; refusing extraction.")
+    if len(workbook_files) != inspection.get("spreadsheet_file_count"):
+        raise RuntimeError("Spreadsheet inventory is incomplete; refusing extraction.")
+
+    allowed_images = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".tif", ".tiff"}
+    members = [(item, "image") for item in image_files] + [(item, "workbook") for item in workbook_files]
+    seen = set()
+    extracted_images = []
+    extracted_workbooks = []
+    for item, kind in members:
+        member_path = item["path"]
+        relative = Path(member_path)
+        if relative.is_absolute() or ".." in relative.parts or not member_path.startswith("الصور مضغوطة/"):
+            raise RuntimeError(f"Unsafe or unexpected archive member path: {member_path}")
+        name = relative.name
+        if not name or name in seen:
+            raise RuntimeError(f"Empty or duplicate archive member name: {name}")
+        seen.add(name)
+        suffix = relative.suffix.lower()
+        if kind == "image" and suffix not in allowed_images:
+            raise RuntimeError(f"Unexpected image extension: {member_path}")
+        if kind == "workbook" and suffix not in {".xlsx", ".xls", ".xlsm", ".csv"}:
+            raise RuntimeError(f"Unexpected spreadsheet extension: {member_path}")
+
+        proc = subprocess.run(
+            ["7z", "e", "-so", str(archive_path), member_path],
+            capture_output=True, timeout=120
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"Could not extract {member_path}: {(proc.stderr or b'')[-1000:].decode('utf-8', 'replace')}")
+        payload = proc.stdout or b""
+        expected_size = int(item.get("size_bytes", -1))
+        if len(payload) != expected_size:
+            raise RuntimeError(f"Extracted size mismatch for {member_path}: {len(payload)} != {expected_size}")
+
+        destination = image_root / name if kind == "image" else asset_root / name
+        destination.write_bytes(payload)
+        record = {
+            "path": str(destination.relative_to(ROOT)),
+            "archive_member": member_path,
+            "size_bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        (extracted_images if kind == "image" else extracted_workbooks).append(record)
+
+    return {
+        "status": "EXTRACTED",
+        "image_count": len(extracted_images),
+        "workbook_count": len(extracted_workbooks),
+        "images": extracted_images,
+        "workbooks": extracted_workbooks,
+    }
+
 results = []
 for item in ARCHIVES:
     path = ROOT / item["name"]
@@ -142,6 +204,8 @@ for item in ARCHIVES:
     }
     try:
         extra = inspect_zip(path) if path.suffix.lower() == ".zip" else inspect_rar(path)
+        if item["name"] == "الصور مضغوطة.rar" and extra.get("listing_status") == "RAR_LISTED":
+            extra["asset_extraction"] = extract_product_assets(path, extra)
     except Exception as exc:
         extra = {"listing_status": "ERROR", "error": str(exc)[:1600]}
     results.append({**base, **extra})
