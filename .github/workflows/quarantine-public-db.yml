@@ -44,69 +44,101 @@ jobs:
               ' {"name":"alameri-for-trading_261214.backup.zip","size":4805847,"blob":"97c6a1298e45d71139de55748d086fa73d114be8"}]',
               "]",
           )
-
           replace_once(
               ".github/scripts/inspect_alameri_archives.py",
               '    {"name": "alameri-for-trading_261214.backup.zip", "size": 4805847, "blob": "97c6a1298e45d71139de55748d086fa73d114be8"},\n',
               "",
           )
-
           replace_once(
               ".github/scripts/inspect_alameri_archives.py",
               '"purpose": "Metadata-only inspection of the three AlAmeri archives; no source files extracted and no application executed.",',
               '"purpose": "Inspection of publicly retained application-source and product-image archives only; PostgreSQL backup intentionally quarantined.",',
           )
-
           replace_once(
               ".github/scripts/inspect_alameri_archives.py",
               '    "archives": results,\n',
-              '    "quarantined_inputs": [{"archive": "alameri-for-trading_261214.backup.zip", "status": "QUARANTINED_PRIVATE", "reason": "PostgreSQL data backup excluded from public source inspection, extraction, build and artifact upload."}],\n    "archives": results,\n',
+              '    "quarantined_inputs": [{"archive": "alameri-for-trading_261214.backup.zip", "status": "QUARANTINED_PRIVATE", "reason": "PostgreSQL data backup excluded from public inspection, extraction, build and artifact upload."}],\n    "archives": results,\n',
           )
 
           workflow = Path(".github/workflows/build-source-master.yml")
-          workflow_text = workflow.read_text(encoding="utf-8")
+          text = workflow.read_text(encoding="utf-8")
           for old in [
               '      - "alameri-for-trading_261214.backup.zip"\n',
               '            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_07/\n',
           ]:
-              if workflow_text.count(old) != 1:
-                  raise SystemExit(f"build workflow expected one sensitive path reference: {old.strip()}")
-              workflow_text = workflow_text.replace(old, "", 1)
+              if text.count(old) != 1:
+                  raise SystemExit("Expected one public database reference in source-build workflow.")
+              text = text.replace(old, "", 1)
 
-          gate = '''      - name: Reject database backups in generated public packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          if find AGHBARI-COMMERCE-SOURCE-MASTER AGHBARI-COMMERCE-LOVABLE-PACKAGES -type f \\
-            \\( -iname "*.backup" -o -iname "*.dump" -o -iname "*261214*" \\
-            \\) -print -quit | grep -q .; then
-            echo "Database backup material detected in public output; refusing package and upload."
-            exit 1
-          fi
-          echo "Public source and Lovable packages contain no PostgreSQL backup files."
+          gate = (
+              "      - name: Reject database backups in generated public packages\n"
+              "        shell: bash\n"
+              "        run: |\n"
+              "          set -euo pipefail\n"
+              "          if find AGHBARI-COMMERCE-SOURCE-MASTER AGHBARI-COMMERCE-LOVABLE-PACKAGES -type f \\\n"
+              "            \\( -iname \"*.backup\" -o -iname \"*.dump\" -o -iname \"*261214*\" \\\n"
+              "            \\) -print -quit | grep -q .; then\n"
+              "            echo \"Database backup material detected in public output; refusing package and upload.\"\n"
+              "            exit 1\n"
+              "          fi\n"
+              "          echo \"Public source and Lovable packages contain no PostgreSQL backup files.\"\n\n"
+          )
+          anchor = "      - name: Upload generated outputs for recovery\n"
+          if text.count(anchor) != 1:
+              raise SystemExit("Source-build workflow insertion point not found.")
+          workflow.write_text(text.replace(anchor, gate + anchor, 1), encoding="utf-8")
 
-'''
-          anchor = '      - name: Upload generated outputs for recovery\n'
-          if workflow_text.count(anchor) != 1:
-              raise SystemExit("build workflow insertion point not found")
-          workflow.write_text(workflow_text.replace(anchor, gate + anchor, 1), encoding="utf-8")
+          verify = Path(".github/workflows/verify-alameri-app.yml")
+          text = verify.read_text(encoding="utf-8")
+          text = text.replace(
+              '      - \".github/workflows/verify-alameri-app.yml\"\n  workflow_dispatch:',
+              '      - \".github/workflows/verify-alameri-app.yml\"\n  workflow_run:\n    workflows: [\"Build Aghbari source master\"]\n    types: [completed]\n    branches: [main]\n  workflow_dispatch:',
+              1,
+          )
+          text = text.replace("  contents: write\n", "  contents: read\n", 1)
+          text = text.replace(
+              '    name: Verify extracted AlAmeri portal source\n',
+              '    if: github.event_name == \'workflow_dispatch\' || github.event.workflow_run.conclusion == \'success\'\n    name: Verify extracted AlAmeri portal source\n',
+              1,
+          )
+          text = text.replace(
+              '      DATABASE_DUMP: artifacts/alameri/01_PROJECTS/SOURCE_07/PROJECT_015_alameri-for-trading_261214.backup/alameri-for-trading_261214.backup\n',
+              "",
+              1,
+          )
+          text = text.replace(
+              '          run-id: 52185436469\n',
+              '          run-id: ${{ github.event.workflow_run.id }}\n',
+              1,
+          )
+          text = text.replace(
+              '- name: Verify extracted project and backup presence',
+              '- name: Verify extracted project source only',
+              1,
+          )
+          text = text.replace('          test -f "$DATABASE_DUMP"\n', "", 1)
+          text = text.replace('          echo "Latest project source and separate PostgreSQL backup are present."\n', '          echo "Latest application source is present; database backups are excluded from public artifacts."\n', 1)
+          db_start = '      - name: Inspect PostgreSQL backup catalog without restoring data\n'
+          db_end = '      - name: Package sanitized standalone application source\n'
+          if text.count(db_start) != 1 or text.count(db_end) != 1:
+              raise SystemExit("Could not identify the PostgreSQL-only verification step.")
+          start = text.index(db_start)
+          end = text.index(db_end)
+          text = text[:start] + text[end:]
+          verify.write_text(text, encoding="utf-8")
 
-          # Temporary one-shot purge workflow is no longer needed.
+          # Remove temporary workflows and leave a permanent security record.
           Path(".github/workflows/purge-public-db-artifact.yml").unlink(missing_ok=True)
-
-          quarantine = Path("SECURITY-QUARANTINE.md")
-          quarantine.write_text(
+          Path(".github/workflows/quarantine-public-db.yml").unlink()
+          Path("SECURITY-QUARANTINE.md").write_text(
               "# Security quarantine\n\n"
-              "- The PostgreSQL backup is excluded from the public repository head, source extraction, source-master generation, and GitHub Actions artifacts.\n"
-              "- Its public Actions artifact was deleted and verified absent.\n"
-              "- The backup is not part of any public Lovable package or Vercel deployment.\n"
-              "- The old Git history may still contain the original blob. This is not considered fully purged until GitHub cached views and historical references are cleared through the appropriate repository-history remediation. No force-push or history rewrite was performed.\n"
-              "- Never add database backups, production dumps, customer exports, or service credentials to this public repository.\n",
+              "- PostgreSQL backup removed from the public repository head and excluded from source extraction, source-master generation and public Actions artifacts.\n"
+              "- The previously exposed extracted Actions artifact was deleted and its absence verified.\n"
+              "- Public source packages contain no PostgreSQL backup.\n"
+              "- Historical Git objects and cached copies may still contain the old backup. Full historical purge is not claimed; no force-push or history rewrite was performed.\n"
+              "- Never commit database backups, customer exports or service credentials to this public repository.\n",
               encoding="utf-8",
           )
-
-          # This one-shot workflow removes itself after applying the guarded edits.
-          Path(".github/workflows/quarantine-public-db.yml").unlink()
           PY
 
           git config user.name "github-actions[bot]"
