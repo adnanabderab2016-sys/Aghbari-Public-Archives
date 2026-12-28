@@ -5,7 +5,16 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/verify-alameri-app.yml"
+  workflow_run:
+    workflows: ["Build Aghbari source master"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Build workflow run ID when started manually"
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -17,12 +26,12 @@ concurrency:
 
 jobs:
   verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     name: Verify extracted AlAmeri portal source
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       PROJECT_DIR: artifacts/alameri/01_PROJECTS/SOURCE_06/PROJECT_014_alameri-for-trading-main
-      DATABASE_DUMP: artifacts/alameri/01_PROJECTS/SOURCE_07/PROJECT_015_alameri-for-trading_261214.backup/alameri-for-trading_261214.backup
 
     steps:
       - name: Checkout verification workflow
@@ -32,21 +41,20 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: alameri-extracted-projects
-          run-id: 52185436469
+          run-id: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: artifacts/alameri
 
-      - name: Verify extracted project and backup presence
+      - name: Verify extracted project source only
         shell: bash
         run: |
           set -euo pipefail
           test -f "$PROJECT_DIR/package.json"
           test -f "$PROJECT_DIR/bun.lock"
           test -f "$PROJECT_DIR/vite.config.ts"
-          test -f "$DATABASE_DUMP"
           test ! -e "$PROJECT_DIR/.env"
-          echo "Latest project source and separate PostgreSQL backup are present."
+          echo "Latest application source is present; database backups are excluded from public artifacts."
           echo "Application files: $(find "$PROJECT_DIR" -type f | wc -l)"
 
       - name: Restore code expressions damaged by legacy secret redaction
@@ -380,16 +388,6 @@ jobs:
             esac
           done
           grep -q "بوابة العامري الذكية" "$RUNNER_TEMP/alameri-home.html"
-
-      - name: Inspect PostgreSQL backup catalog without restoring data
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work postgres:17-alpine pg_restore --list "$DATABASE_DUMP" > "$RUNNER_TEMP/alameri-db-toc.txt"
-          echo "PostgreSQL custom-format backup is readable by pg_restore 17."
-          echo "TOC entries: $(grep -cE '^[0-9]+; ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
-          echo "Table definitions: $(grep -cE ' TABLE ' "$RUNNER_TEMP/alameri-db-toc.txt" || true)"
-          echo "No database restore or data-row extraction was performed."
 
       - name: Package sanitized standalone application source
         working-directory: ${{ env.PROJECT_DIR }}
