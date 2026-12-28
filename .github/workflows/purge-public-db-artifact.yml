@@ -1,4 +1,4 @@
-name: Purge exposed AlAmeri database artifact
+name: Purge exposed AlAmeri database artifacts
 
 on:
   push:
@@ -14,17 +14,18 @@ jobs:
   purge:
     runs-on: ubuntu-latest
     steps:
-      - name: Delete extracted bundle that included the PostgreSQL backup
+      - name: Delete all known public Actions artifacts that could contain the PostgreSQL backup
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         shell: bash
         run: |
           set -euo pipefail
-          artifact_id=18006271712
-          gh api --method DELETE "repos/$REPOSITORY/actions/artifacts/$artifact_id"
-          if gh api "repos/$REPOSITORY/actions/artifacts/$artifact_id" >/dev/null 2>&1; then
-            echo "Artifact still exists after deletion."
-            exit 1
-          fi
-          echo "Sensitive extracted artifact deleted and 404-verified."
+          for artifact_id in 18006271712 18012053360; do
+            gh api --method DELETE "repos/$REPOSITORY/actions/artifacts/$artifact_id" >/dev/null 2>&1 || true
+            if gh api "repos/$REPOSITORY/actions/artifacts/$artifact_id" >/dev/null 2>&1; then
+              echo "Artifact $artifact_id still exists after deletion."
+              exit 1
+            fi
+            echo "Artifact $artifact_id is absent."
+          done
