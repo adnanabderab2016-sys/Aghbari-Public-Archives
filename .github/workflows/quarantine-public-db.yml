@@ -18,11 +18,36 @@ jobs:
   quarantine:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Stop any older source build that could re-fetch the database
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: gh api --method POST "repos/$REPOSITORY/actions/runs/52202612489/cancel" >/dev/null 2>&1 || true
+
+      - name: Delete historical public Actions artifacts that may contain the backup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPOSITORY/actions/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          jq -r '.artifacts[]
+            | select(
+                .name == "alameri-extracted-projects"
+                or (
+                  .name == "aghbari-source-master-build"
+                  and ((.workflow_run.id == 52184269439) or (.workflow_run.id == 52185436469))
+                )
+              )
+            | .id' "$RUNNER_TEMP/artifacts.json" | while read -r artifact_id; do
+              [[ -n "$artifact_id" ]] || continue
+              gh api --method DELETE "repos/$REPOSITORY/actions/artifacts/$artifact_id"
+              echo "Deleted artifact $artifact_id"
+            done
 
       - name: Remove database input from inspection and source build
         shell: bash
@@ -91,11 +116,10 @@ jobs:
           verify = Path(".github/workflows/verify-alameri-app.yml")
           text = verify.read_text(encoding="utf-8")
           text = text.replace(
-              '      - \".github/workflows/verify-alameri-app.yml\"\n  workflow_dispatch:',
-              '      - \".github/workflows/verify-alameri-app.yml\"\n  workflow_run:\n    workflows: [\"Build Aghbari source master\"]\n    types: [completed]\n    branches: [main]\n  workflow_dispatch:',
+              '      - ".github/workflows/verify-alameri-app.yml"\n  workflow_dispatch:',
+              '      - ".github/workflows/verify-alameri-app.yml"\n  workflow_run:\n    workflows: ["Build Aghbari source master"]\n    types: [completed]\n    branches: [main]\n  workflow_dispatch:\n    inputs:\n      source_run_id:\n        description: "Build workflow run ID when started manually"\n        required: true\n        type: string:',
               1,
           )
-          text = text.replace("  contents: write\n", "  contents: read\n", 1)
           text = text.replace(
               '    name: Verify extracted AlAmeri portal source\n',
               '    if: github.event_name == \'workflow_dispatch\' || github.event.workflow_run.conclusion == \'success\'\n    name: Verify extracted AlAmeri portal source\n',
@@ -106,9 +130,10 @@ jobs:
               "",
               1,
           )
+          run_expression = chr(36) + "{{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.source_run_id }}"
           text = text.replace(
               '          run-id: 52185436469\n',
-              '          run-id: ${{ github.event.workflow_run.id }}\n',
+              '          run-id: ' + run_expression + '\n',
               1,
           )
           text = text.replace(
@@ -117,7 +142,11 @@ jobs:
               1,
           )
           text = text.replace('          test -f "$DATABASE_DUMP"\n', "", 1)
-          text = text.replace('          echo "Latest project source and separate PostgreSQL backup are present."\n', '          echo "Latest application source is present; database backups are excluded from public artifacts."\n', 1)
+          text = text.replace(
+              '          echo "Latest project source and separate PostgreSQL backup are present."\n',
+              '          echo "Latest application source is present; database backups are excluded from public artifacts."\n',
+              1,
+          )
           db_start = '      - name: Inspect PostgreSQL backup catalog without restoring data\n'
           db_end = '      - name: Package sanitized standalone application source\n'
           if text.count(db_start) != 1 or text.count(db_end) != 1:
@@ -127,13 +156,12 @@ jobs:
           text = text[:start] + text[end:]
           verify.write_text(text, encoding="utf-8")
 
-          # Remove temporary workflows and leave a permanent security record.
           Path(".github/workflows/purge-public-db-artifact.yml").unlink(missing_ok=True)
           Path(".github/workflows/quarantine-public-db.yml").unlink()
           Path("SECURITY-QUARANTINE.md").write_text(
               "# Security quarantine\n\n"
               "- PostgreSQL backup removed from the public repository head and excluded from source extraction, source-master generation and public Actions artifacts.\n"
-              "- The previously exposed extracted Actions artifact was deleted and its absence verified.\n"
+              "- Earlier extracted/source-master Actions artifacts that could carry the backup were deleted.\n"
               "- Public source packages contain no PostgreSQL backup.\n"
               "- Historical Git objects and cached copies may still contain the old backup. Full historical purge is not claimed; no force-push or history rewrite was performed.\n"
               "- Never commit database backups, customer exports or service credentials to this public repository.\n",
