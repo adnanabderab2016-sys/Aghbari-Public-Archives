@@ -1,0 +1,118 @@
+name: Quarantine PostgreSQL backup from public source pipelines
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/quarantine-public-db.yml"
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: public-db-quarantine
+  cancel-in-progress: false
+
+jobs:
+  quarantine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stop any older source build that could re-fetch the database
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh api --method POST "repos/$REPOSITORY/actions/runs/52202612489/cancel" >/dev/null 2>&1 || true
+
+      - name: Remove database input from inspection and source build
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path: str, old: str, new: str) -> None:
+              file = Path(path)
+              text = file.read_text(encoding="utf-8")
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"{path}: expected one match, found {count}")
+              file.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+          replace_once(
+              ".github/scripts/build_source_master.py",
+              ' {"name":"alameri-for-trading_261214.backup.zip","size":4805847,"blob":"97c6a1298e45d71139de55748d086fa73d114be8"}]',
+              "]",
+          )
+
+          replace_once(
+              ".github/scripts/inspect_alameri_archives.py",
+              '    {"name": "alameri-for-trading_261214.backup.zip", "size": 4805847, "blob": "97c6a1298e45d71139de55748d086fa73d114be8"},\n',
+              "",
+          )
+
+          replace_once(
+              ".github/scripts/inspect_alameri_archives.py",
+              '"purpose": "Metadata-only inspection of the three AlAmeri archives; no source files extracted and no application executed.",',
+              '"purpose": "Inspection of publicly retained application-source and product-image archives only; PostgreSQL backup intentionally quarantined.",',
+          )
+
+          replace_once(
+              ".github/scripts/inspect_alameri_archives.py",
+              '    "archives": results,\n',
+              '    "quarantined_inputs": [{"archive": "alameri-for-trading_261214.backup.zip", "status": "QUARANTINED_PRIVATE", "reason": "PostgreSQL data backup excluded from public source inspection, extraction, build and artifact upload."}],\n    "archives": results,\n',
+          )
+
+          workflow = Path(".github/workflows/build-source-master.yml")
+          workflow_text = workflow.read_text(encoding="utf-8")
+          for old in [
+              '      - "alameri-for-trading_261214.backup.zip"\n',
+              '            AGHBARI-COMMERCE-SOURCE-MASTER/01_PROJECTS/SOURCE_07/\n',
+          ]:
+              if workflow_text.count(old) != 1:
+                  raise SystemExit(f"build workflow expected one sensitive path reference: {old.strip()}")
+              workflow_text = workflow_text.replace(old, "", 1)
+
+          gate = '''      - name: Reject database backups in generated public packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find AGHBARI-COMMERCE-SOURCE-MASTER AGHBARI-COMMERCE-LOVABLE-PACKAGES -type f \\
+            \\( -iname "*.backup" -o -iname "*.dump" -o -iname "*261214*" \\
+            \\) -print -quit | grep -q .; then
+            echo "Database backup material detected in public output; refusing package and upload."
+            exit 1
+          fi
+          echo "Public source and Lovable packages contain no PostgreSQL backup files."
+
+'''
+          anchor = '      - name: Upload generated outputs for recovery\n'
+          if workflow_text.count(anchor) != 1:
+              raise SystemExit("build workflow insertion point not found")
+          workflow.write_text(workflow_text.replace(anchor, gate + anchor, 1), encoding="utf-8")
+
+          # Temporary one-shot purge workflow is no longer needed.
+          Path(".github/workflows/purge-public-db-artifact.yml").unlink(missing_ok=True)
+
+          quarantine = Path("SECURITY-QUARANTINE.md")
+          quarantine.write_text(
+              "# Security quarantine\n\n"
+              "- The PostgreSQL backup is excluded from the public repository head, source extraction, source-master generation, and GitHub Actions artifacts.\n"
+              "- Its public Actions artifact was deleted and verified absent.\n"
+              "- The backup is not part of any public Lovable package or Vercel deployment.\n"
+              "- The old Git history may still contain the original blob. This is not considered fully purged until GitHub cached views and historical references are cleared through the appropriate repository-history remediation. No force-push or history rewrite was performed.\n"
+              "- Never add database backups, production dumps, customer exports, or service credentials to this public repository.\n",
+              encoding="utf-8",
+          )
+
+          # This one-shot workflow removes itself after applying the guarded edits.
+          Path(".github/workflows/quarantine-public-db.yml").unlink()
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --check
+          git diff --cached --stat
+          git commit -m "security: quarantine PostgreSQL backup from public source pipeline"
+          git push origin HEAD:main
