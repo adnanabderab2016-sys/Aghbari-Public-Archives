@@ -39,6 +39,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: alameri-archive-inventory
-          path: alameri-archive-inspection/archive-inspection.json
+          path: alameri-archive-inspection/
           if-no-files-found: warn
           retention-days: 7
